@@ -22,6 +22,71 @@ function room(map = 0) {
   return s;
 }
 const place = (p, x, z, y = 0) => Object.assign(p, { x, z, y, vy: 0 });
+test('spies and gadgets can use both outer wings and the gallery behind the vault', () => {
+  for (const id of [0, 1]) {
+    const s = room(id),
+      p = place(s.players.host, 0, -53);
+    tick(s, { mz: 1 }, 150);
+    assert.ok(p.z < -61.5 && p.z >= -62);
+    for (const sign of [-1, 1]) {
+      place(p, sign * 23, -57);
+      tick(s, { mx: sign }, 52);
+      assert.ok(Math.abs(p.x) > 27);
+      tick(s, { slot: 0, fire: true, tx: 29 * sign, ty: 0, tz: -59 });
+      const effect = s.effects.at(-1);
+      assert.ok(Math.abs(effect.x - 29 * sign) < 0.01 && effect.z < -58);
+      tick(s, { mx: sign }, 190);
+      assert.ok(Math.abs(p.x) > 31.5 && Math.abs(p.x) < 32);
+    }
+  }
+});
+test('all eight outer overlooks can be climbed, looted and left on foot', () => {
+  for (const id of [0, 1]) {
+    const m = MAPS[id],
+      outer = m.solids.filter((v) => v.type === 'stair' && Math.abs(v.x) > 23);
+    assert.equal(outer.length, 4);
+    for (const b of outer) {
+      const s = room(id),
+        p = place(s.players.host, b.x, b.z + b.d / 2 + 0.5);
+      const goal = m.loot.findIndex((v) => v.x === p.x && v.y === 3.8 && v.z < b.z && v.z > b.z - 12);
+      assert.ok(goal >= 0);
+      for (let n = 0; n < 200 && p.z > m.loot[goal].z; n++) tick(s, { mz: 1 });
+      assert.equal(p.y, 3.8, JSON.stringify([b, p]));
+      assert.ok(s.taken.includes(goal));
+      // Drop off the outer lip: the inner lip may lead straight to another bridge.
+      tick(s, { mx: Math.sign(b.x) }, 56);
+      tick(s, {}, 48);
+      assert.ok(Math.abs(p.x) > 29.5 && p.y === 0, JSON.stringify([b, p]));
+    }
+  }
+});
+test('vault high routes: five full standing jumps and a continuous factory crossing', () => {
+  const s = room(0),
+    p = place(s.players.host, 18, -52.2, 3.8);
+  for (const x of [13, 5, -3, -11, -19]) {
+    // Take off a third of a metre before the near lip, not mid-gap.
+    for (let n = 0; n < 75 && p.x > x + 5.4; n++) tick(s, { mx: -1 });
+    tick(s, { mx: -1, jump: true });
+    tick(s, { mx: -1 }, 44);
+    assert.ok(Math.abs(p.x - x) < 1.65 && p.y === 3.8, `missed platform at ${x}: x=${p.x}, y=${p.y}`);
+  }
+  const f = room(1),
+    q = place(f.players.host, 0, -50, 3.8);
+  tick(f, { mz: 1 }, 40);
+  tick(f, { mx: -1 }, 294);
+  assert.ok(q.x < -25 && q.y === 3.8, 'factory bridge must reach the west balcony without a jump');
+});
+test('the west balcony can drop onto the sewer duct and cross above the rats', () => {
+  const s = room(),
+    p = place(s.players.host, -21, 0, 3.8);
+  tick(s, { mx: 1 }, 36);
+  tick(s, {}, 60);
+  assert.ok(Math.abs(p.x + 18) < 0.2, 'edge of duct must not block a cat above it');
+  assert.equal(p.y, 1.55);
+  assert.ok(!p.inVent);
+  tick(s, { mx: 1 }, 68);
+  assert.equal(p.y, 0);
+});
 test('closed truck, round planning table and wall rack constrain the lobby before departure', () => {
   let s = newGame(),
     p = s.players.host;

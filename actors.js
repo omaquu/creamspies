@@ -9,8 +9,8 @@ const ink = 0x25172c,
   cream = 0xffe6c6,
   brass = 0xe9933d,
   gold = 0xffd57a;
-const pink = 0xff84b7,
-  coral = 0xe84888;
+const pink = 0xf3af9f,
+  coral = 0xcf6c71;
 
 function joint(parent, name, x = 0, y = 0, z = 0) {
   const node = new THREE.Group();
@@ -150,7 +150,7 @@ const flat = { rim: false };
 const glint = { rim: false, emissive: 0xfffcf4, emissiveIntensity: 0.95 };
 
 function catEye(add, head, s, ginger) {
-  const eye = joint(head, 'eye' + s, s * 0.19, -0.03, 0.35);
+  const eye = joint(head, 'eye' + s, s * 0.19, -0.013, 0.35);
   eye.scale.x = s;
   // Project the whole painted eye onto one convex almond so its iris never
   // detaches or sinks through the liner during a three-quarter glance.
@@ -161,7 +161,7 @@ function catEye(add, head, s, ginger) {
   const curve = (a, r) => {
     const u = cos(a) * r,
       v = sin(a) * r;
-    return [0.154 * u, (0.135 - 0.017 * Math.abs(u)) * v + 0.026 * u + 0.009 * u * u];
+    return [0.147 * u, (0.1 - 0.039 * u * u) * v + 0.029 * u + 0.008 * u * u];
   };
   add(
     eye,
@@ -176,14 +176,14 @@ function catEye(add, head, s, ginger) {
   const layer = (x, y, w, h, off, color, options = flat) =>
     add(
       eye,
-      disk(x, y, w, h, (a, b) => z(a, b) + off),
+      disk(x, 0.74 * y, w * 0.84, h * 0.75, (a, b) => z(a, b) + off),
       color,
       0,
       options
     );
   layer(-0.017, 0.001, 0.099, 0.124, 0.0024, 0x103538);
   layer(-0.017, 0.002, 0.089, 0.116, 0.0045, 0x038061);
-  layer(-0.017, -0.021, 0.083, 0.091, 0.006, 0x35de6e, {
+  layer(-0.017, -0.021, 0.083, 0.091, 0.006, 0x63bf57, {
     rim: false,
     emissive: 0x42eb70,
     emissiveIntensity: 0.23,
@@ -199,19 +199,18 @@ function catEye(add, head, s, ginger) {
       const a = (i / 16) * PI,
         [x, y] = curve(sign * a, 1);
       const r =
-        sign > 0 ? 0.004 + 0.014 * Math.pow((1 + cos(a)) / 2, 0.5) : 0.001 + (0.005 * (1 + cos(a))) / 2;
+        sign > 0 ? 0.004 + 0.013 * Math.pow((1 + cos(a)) / 2, 0.5) : 0.001 + (0.005 * (1 + cos(a))) / 2;
       line.push([x, y, z(x, y) + 0.002, r]);
     }
     add(eye, brush(line, 7, 1), ink, 0, flat);
   }
   if (ginger) {
-    eye.scale.y = 0.87;
     eye.rotation.z = s * 0.095;
     return eye;
   }
   for (const k of [0, 1]) {
-    const a = 0.142 - k * 0.023,
-      b = 0.053 + k * 0.036,
+    const a = 0.138 - k * 0.021,
+      b = 0.047 + k * 0.026,
       d = z(a, b);
     add(
       eye,
@@ -219,7 +218,7 @@ function catEye(add, head, s, ginger) {
         [a - 0.012, b - 0.012, d + 0.007, 0.01],
         [a + 0.006, b, d, 0.021, 0.013],
         [a + 0.041, b + 0.013, d - 0.011, 0.012],
-        [a + 0.074 - 0.012 * k, b + 0.043 + 0.009 * k, d - 0.024, 0],
+        [a + 0.069 - 0.012 * k, b + 0.039 + 0.009 * k, d - 0.024, 0],
       ]),
       ink,
       0,
@@ -230,9 +229,9 @@ function catEye(add, head, s, ginger) {
 }
 
 function goggles(add, head, tux) {
-  const leather = tux ? 0x202c42 : 0x623328;
+  const leather = tux ? 0x202c42 : 0x51302a;
   const glow = { rim: false, emissive: 0x51ff4a, emissiveIntensity: 0.8 };
-  const y = tux ? 0 : 0.154;
+  const y = tux ? 0 : 0.055;
   const band = loft(
     [
       [y - 0.05, 0.45, 0.363],
@@ -244,19 +243,29 @@ function goggles(add, head, tux) {
   );
   if (!tux) {
     const p = band.attributes.position;
-    for (let i = 0; i < p.count; i++) p.setZ(i, Math.min(0.13, p.getZ(i)));
+    for (let i = 0; i < p.count; i++) {
+      p.setY(i, p.getY(i) + p.getZ(i) * 0.23 + 0.01);
+      p.setZ(i, Math.min(0.13, p.getZ(i)));
+    }
     band.computeVertexNormals();
   }
   add(head, band, leather, 0.006);
   // The clasp and rivets are visible to the chase camera.
-  const clasp = tux ? 0x586d84 : brass;
-  add(head, box(0, y, -0.389, 0.155, 0.095, 0.023), clasp, 0.004);
-  add(head, box(0, y, -0.405, 0.122, 0.066, 0.015), leather);
-  add(head, box(0.031, y, -0.418, 0.085, 0.014, 0.013), tux ? 0x9fe956 : gold);
-  for (const s of sides) add(head, ball(s * 0.123, y, -0.374, 0.012, 0.012, 0.007, 10), clasp);
+  const clasp = tux ? 0x586d84 : 0xb58350;
+  const back = tux ? y : y - 0.078;
+  add(head, box(0, back, -0.389, 0.155, 0.095, 0.023), clasp, 0.004);
+  add(head, box(0, back, -0.405, 0.122, 0.066, 0.015), leather);
+  add(head, box(0.031, back, -0.418, 0.085, 0.014, 0.013), tux ? 0x9fe956 : gold);
+  for (const s of sides) add(head, ball(s * 0.123, back, -0.374, 0.012, 0.012, 0.007, 10), clasp);
   for (const s of sides) {
-    const lens = joint(head, 'lens' + s, s * (tux ? 0.187 : 0.164), tux ? -0.004 : 0.3, tux ? 0.337 : 0.305);
-    lens.rotation.set(tux ? 0 : -0.49, s * (tux ? 0.39 : 0.29), s * 0.06, 'YXZ');
+    const lens = joint(
+      head,
+      'lens' + s,
+      s * (tux ? 0.187 : 0.221),
+      tux ? -0.004 : 0.262,
+      tux ? 0.337 : 0.266
+    );
+    lens.rotation.set(tux ? 0 : -0.49, s * (tux ? 0.39 : 0.51), s * 0.06, 'YXZ');
     const ring = (r, tube, z, color, options, outline = 0) =>
       add(lens, new THREE.TorusGeometry(r, tube, 8, 36).translate(0, 0, z), color, outline, options);
     const lensBody = (r, z, h, color, outline = 0) =>
@@ -282,6 +291,7 @@ function goggles(add, head, tux) {
         flat
       );
     } else {
+      lens.scale.setScalar(0.88);
       lensBody(0.144, -0.027, 0.106, leather, 0.005);
       ring(0.137, 0.017, 0.017, 0xae572d);
       ring(0.124, 0.016, 0.038, brass, undefined, 0.004);
@@ -290,14 +300,14 @@ function goggles(add, head, tux) {
       add(
         lens,
         disk(0, 0, 0.105, 0.105, (x, y) => 0.077 - 3.1 * (x * x + y * y), 32, 8),
-        0x1467a3,
+        0x384f64,
         0,
         flat
       );
       add(
         lens,
         disk(0, -0.038, 0.086, 0.055, (x, y) => 0.079 - 3.1 * (x * x + y * y)),
-        0x35bae6,
+        0x71949e,
         0,
         flat
       );
@@ -309,7 +319,7 @@ function goggles(add, head, tux) {
           [-0.029, 0.065, 0.066, 0.015, 0.007],
           [0.009, 0.088, 0.055, 0],
         ]),
-        0xbaf8ff,
+        0xfff1d7,
         0,
         glint
       );
@@ -320,7 +330,7 @@ function goggles(add, head, tux) {
           [-0.008, 0.031, 0.076, 0.006],
           [0.027, 0.058, 0.067, 0],
         ]),
-        0x85e8ff,
+        0xd3f3ff,
         0,
         flat
       );
@@ -328,71 +338,127 @@ function goggles(add, head, tux) {
       add(lens, box(s * 0.158, 0.001, -0.02, 0.04, 0.075, 0.066), brass, 0.005);
       add(lens, ball(s * 0.159, 0, 0.016, 0.011), gold);
     }
-    add(head, box(s * 0.427, y, 0.124, 0.044, 0.123, 0.082), tux ? 0x405266 : brass, 0.005);
-    add(head, ball(s * 0.45, y, 0.14, 0.012), tux ? 0x81ff63 : gold, 0, tux ? glow : flat);
+    add(head, box(s * 0.427, tux ? y : 0.095, 0.124, 0.044, 0.123, 0.082), tux ? 0x405266 : brass, 0.005);
+    add(head, ball(s * 0.45, tux ? y : 0.095, 0.14, 0.012), tux ? 0x81ff63 : gold, 0, tux ? glow : flat);
     if (!tux)
       add(
         head,
         brush([
-          [s * 0.442, y, 0.115, 0.045, 0.02],
-          [s * 0.383, 0.217, 0.168, 0.044, 0.023],
-          [s * 0.296, 0.284, 0.228, 0.037, 0.023],
+          [s * 0.442, 0.096, 0.115, 0.045, 0.02],
+          [s * 0.397, 0.162, 0.163, 0.044, 0.023],
+          [s * 0.323, 0.254, 0.214, 0.037, 0.023],
         ]),
         leather,
         0.006
       );
   }
-  add(head, box(0, tux ? 0 : 0.308, tux ? 0.41 : 0.359, 0.092, 0.045, 0.044), tux ? 0x41556c : brass, 0.005);
+  add(
+    head,
+    box(0, tux ? 0 : 0.273, tux ? 0.41 : 0.319, tux ? 0.092 : 0.261, 0.045, 0.044),
+    tux ? 0x41556c : brass,
+    0.005
+  );
 }
 
 function quiff(add, head) {
-  // Long sweeps tucked UNDER the goggles; the curled ends frame the brows.
+  // The crown runs over the scalp in the YZ plane. Keep its long section
+  // transverse as the locks turn over the crest and taper towards the nape.
+  const crest = (rows, color) => {
+    const path = new THREE.CatmullRomCurve3(rows.map(([x, y, z]) => new V(x, y, z)));
+    add(
+      head,
+      surface(16, 24, (a, i, t) => {
+        const p = path.getPoint(t),
+          tangent = path.getTangent(t);
+        const f = t * (rows.length - 1),
+          j = Math.min(rows.length - 2, Math.floor(f));
+        const r = THREE.MathUtils.lerp(rows[j][3], rows[j + 1][3], f - j);
+        const d = 0.52 * r * cos(a);
+        return [p.x + r * sin(a), p.y - tangent.z * d, p.z + tangent.y * d];
+      }),
+      color,
+      0.004
+    );
+  };
+  crest(
+    [
+      [-0.148, 0.191, 0.265, 0.052],
+      [-0.109, 0.337, 0.209, 0.127],
+      [0, 0.387, 0.033, 0.158],
+      [0.038, 0.357, -0.151, 0.133],
+      [0.008, 0.303, -0.23, 0.099],
+      [-0.127, 0.192, -0.303, 0],
+    ],
+    0xe94c79
+  );
+  crest(
+    [
+      [-0.093, 0.352, 0.1, 0.067],
+      [-0.049, 0.388, -0.049, 0.104],
+      [-0.084, 0.344, -0.162, 0.09],
+      [-0.165, 0.269, -0.211, 0.066],
+      [-0.226, 0.191, -0.265, 0],
+    ],
+    0xff8598
+  );
   const lock = (rows, color) => add(head, brush(rows, 14, 4), color, 0.004);
   lock(
     [
-      [-0.244, 0.253, 0.225, 0.053],
-      [-0.19, 0.224, 0.321, 0.073, 0.04],
-      [-0.082, 0.16, 0.359, 0.059, 0.037],
-      [0.018, 0.11, 0.375, 0.029, 0.024],
-      [0.072, 0.053, 0.379, 0],
+      [-0.146, 0.264, 0.236, 0.046],
+      [-0.07, 0.354, 0.21, 0.083, 0.087],
+      [0.038, 0.413, 0.121, 0.064, 0.053],
+      [0.139, 0.43, 0.061, 0.038],
+      [0.224, 0.489, 0.012, 0],
     ],
-    0xfa548d
+    0xff758e
   );
   lock(
     [
-      [-0.168, 0.296, 0.24, 0.062],
-      [-0.075, 0.218, 0.323, 0.064, 0.042],
-      [0.037, 0.181, 0.358, 0.043, 0.029],
-      [0.092, 0.118, 0.36, 0],
+      [-0.119, 0.31, 0.233, 0.05],
+      [-0.057, 0.374, 0.185, 0.068],
+      [-0.063, 0.438, 0.116, 0.042],
+      [-0.03, 0.509, 0.084, 0],
     ],
-    0xff7da7
+    0xfb6588
   );
   lock(
     [
-      [-0.237, 0.251, 0.212, 0.058],
-      [-0.316, 0.19, 0.207, 0.061],
-      [-0.38, 0.127, 0.208, 0.045],
-      [-0.412, 0.067, 0.194, 0],
+      [-0.131, 0.327, 0.241, 0.069],
+      [-0.077, 0.292, 0.337, 0.081, 0.055],
+      [0.021, 0.234, 0.392, 0.078, 0.046],
+      [0.065, 0.153, 0.411, 0.045, 0.031],
+      [0.041, 0.069, 0.418, 0],
     ],
-    0xff649d
+    0xf45d87
   );
   lock(
     [
-      [0.216, 0.223, 0.23, 0.06],
-      [0.304, 0.193, 0.221, 0.067],
-      [0.371, 0.14, 0.2, 0.04],
-      [0.402, 0.065, 0.202, 0],
+      [-0.112, 0.337, 0.259, 0.064],
+      [-0.05, 0.342, 0.33, 0.058, 0.044],
+      [0.041, 0.296, 0.367, 0.051, 0.04],
+      [0.105, 0.231, 0.397, 0.028],
+      [0.148, 0.217, 0.403, 0],
     ],
-    0xfc659c
+    0xff829a
+  );
+  lock(
+    [
+      [-0.117, 0.295, 0.296, 0.041],
+      [-0.175, 0.197, 0.29, 0.048],
+      [-0.259, 0.166, 0.266, 0.036],
+      [-0.341, 0.175, 0.24, 0],
+    ],
+    0xda4069
   );
   add(
     head,
     brush([
-      [-0.163, 0.223, 0.364, 0],
-      [-0.102, 0.182, 0.399, 0.009, 0.005],
-      [-0.055, 0.16, 0.405, 0],
+      [-0.113, 0.287, 0.382, 0],
+      [-0.041, 0.265, 0.42, 0.009, 0.005],
+      [0.016, 0.223, 0.44, 0.011, 0.006],
+      [0.042, 0.172, 0.447, 0],
     ]),
-    0xffbdcb
+    0xffbfbb
   );
 }
 
@@ -405,11 +471,11 @@ function catHead(add, head, kind, kit) {
     head,
     loft(
       [
-        [-0.345, 0, 0],
-        [-0.339, 0.109, 0.132],
-        [-0.31, 0.224, 0.226],
-        [-0.265, 0.314, 0.288],
-        [-0.204, 0.39, 0.335],
+        [-0.374, 0, 0],
+        [-0.359, 0.093, 0.139],
+        [-0.327, 0.172, 0.227],
+        [-0.268, 0.279, 0.288],
+        [-0.202, 0.376, 0.338],
         [-0.119, 0.44, 0.363],
         [-0.044, 0.453, 0.373],
         [0.036, 0.445, 0.369],
@@ -423,7 +489,7 @@ function catHead(add, head, kind, kit) {
       48,
       ginger
     ),
-    ginger ? 0xffffff : fur,
+    ginger ? 0xffffff : tux ? fur : (t) => (t < 0.2 ? cream : t < 0.46 ? 0xffc7aa : pink),
     0.011,
     ginger ? { map: kit.tabby } : {}
   );
@@ -451,7 +517,7 @@ function catHead(add, head, kind, kit) {
         [0.464, 0.008, 0.015, 0.011, s * 0.408],
         [0.47, 0, 0, 0.011, s * 0.408],
       ]),
-      ginger ? 0x923122 : tux ? 0x5c2b43 : 0xc5356e
+      ginger ? 0x923122 : tux ? 0x5c2b43 : 0xb55d68
     );
     add(
       head,
@@ -461,37 +527,50 @@ function catHead(add, head, kind, kit) {
         [0.37, 0.042, 0.021, 0.055, s * 0.374],
         [0.442, 0, 0, 0.029, s * 0.402],
       ]),
-      tux ? 0xe48693 : 0xffac99
+      tux ? 0xe48693 : 0xff9f9e
     );
-    for (let k = 0; k < 2; k++) {
-      add(
-        head,
-        brush(
-          [
-            [s * 0.278, -0.111 - 0.048 * k, 0.007, 0.112, 0.207],
-            [s * 0.38, -0.124 - 0.057 * k, 0.026, 0.089, 0.159],
-            [s * 0.47, -0.115 - 0.098 * k, 0.067, 0.055, 0.089],
-            [s * (0.547 - 0.04 * k), -0.065 - 0.16 * k, 0.078, 0],
-          ],
-          14
-        ),
-        tux || (ginger && k) ? muzzle : fur,
-        0.008
-      );
-    }
+    // Taper the outer cheek into the jaw instead of stacking slabs of fur.
     add(
       head,
-      brush([
-        [s * 0.08, 0.125, 0.35, 0.001],
-        [s * 0.159, 0.155 + s * 0.009, 0.31, 0.018],
-        [s * 0.24, 0.167 + s * 0.009, 0.273, 0.011],
-        [s * 0.302, 0.146 + s * 0.008, 0.236, 0],
-      ]),
-      ginger ? 0x793222 : tux ? 0x8787aa : 0x7d244b,
-      0,
-      flat
+      brush(
+        [
+          [s * 0.262, -0.183, 0.06, 0.08, 0.134],
+          [s * 0.345, -0.155, 0.09, 0.066, 0.106],
+          [s * 0.42, -0.144, 0.112, 0.031, 0.045],
+          [s * 0.468, -0.117, 0.121, 0],
+        ],
+        12
+      ),
+      tux ? muzzle : ginger ? fur : 0xffc1a8,
+      0.004
     );
-    if (!kind) add(head, ball(s * 0.268, -0.142, 0.286, 0.061, 0.025, 0.021), coral);
+    if (!tux)
+      add(
+        head,
+        brush([
+          [s * 0.076, 0.086 - s * 0.012, 0.364, 0.002],
+          [s * 0.147, 0.122 + s * 0.012, 0.344, 0.017],
+          [s * 0.225, 0.14 + s * 0.015, 0.302, 0.014],
+          [s * 0.307, 0.117 + s * 0.012, 0.255, 0],
+        ]),
+        ginger ? 0x67321e : 0x742f42,
+        0,
+        flat
+      );
+    if (!kind)
+      for (const k of [0, 1]) {
+        add(
+          head,
+          brush([
+            [s * 0.387, -0.095 - k * 0.044, 0.177, 0],
+            [s * 0.327, -0.124 - k * 0.039, 0.249, 0.018, 0.011],
+            [s * (0.224 + k * 0.024), -0.141 - k * 0.053, 0.317 - k * 0.025, 0],
+          ]),
+          coral,
+          0,
+          flat
+        );
+      }
     if (ginger) {
       add(
         head,
@@ -508,8 +587,8 @@ function catHead(add, head, kind, kit) {
         head,
         brush(
           [
-            [s * 0.17, -0.178 - 0.031 * k, 0.361, 0.0045],
-            [s * 0.316, -0.159 - 0.05 * k, 0.324, 0.004],
+            [s * 0.156, -0.178 - 0.031 * k, 0.393, 0.0045],
+            [s * 0.316, -0.159 - 0.05 * k, 0.354, 0.004],
             [s * (0.56 - 0.036 * k), -0.139 - 0.126 * k, 0.285, 0.0004],
           ],
           6
@@ -524,16 +603,16 @@ function catHead(add, head, kind, kit) {
     head,
     loft(
       [
-        [-0.342, 0, 0, 0.12],
-        [-0.322, 0.122, 0.138, 0.164],
-        [-0.293, 0.189, 0.167, 0.178],
-        [-0.257, 0.228, 0.166, 0.211],
-        [-0.21, 0.261, 0.146, 0.254],
-        [-0.179, 0.239, 0.129, 0.286],
-        [-0.145, 0.195, 0.118, 0.294],
-        [-0.12, 0.114, 0.087, 0.309],
-        [-0.098, 0.075, 0.059, 0.314],
-        [-0.082, 0, 0, 0.337],
+        [-0.382, 0, 0, 0.154],
+        [-0.368, 0.091, 0.126, 0.192],
+        [-0.335, 0.134, 0.138, 0.223],
+        [-0.289, 0.183, 0.154, 0.248],
+        [-0.233, 0.242, 0.157, 0.279],
+        [-0.192, 0.224, 0.154, 0.3],
+        [-0.157, 0.183, 0.133, 0.319],
+        [-0.119, 0.119, 0.098, 0.318],
+        [-0.081, 0.069, 0.055, 0.327],
+        [-0.052, 0, 0, 0.347],
       ],
       32
     ),
@@ -543,12 +622,12 @@ function catHead(add, head, kind, kit) {
     head,
     loft(
       [
-        [-0.162, 0, 0, 0.419],
-        [-0.153, 0.021, 0.012, 0.421],
-        [-0.127, 0.051, 0.023, 0.421],
-        [-0.113, 0.048, 0.019, 0.423],
-        [-0.107, 0.023, 0.013, 0.424],
-        [-0.105, 0, 0, 0.423],
+        [-0.174, 0, 0, 0.458],
+        [-0.164, 0.022, 0.012, 0.46],
+        [-0.139, 0.054, 0.023, 0.458],
+        [-0.123, 0.048, 0.02, 0.454],
+        [-0.116, 0.023, 0.013, 0.45],
+        [-0.114, 0, 0, 0.448],
       ],
       20
     ),
@@ -556,12 +635,12 @@ function catHead(add, head, kind, kit) {
     0,
     flat
   );
-  add(head, ball(-0.016, -0.119, 0.444, 0.013, 0.005, 0.003, 8), 0xffb7bf, 0, flat);
+  add(head, ball(-0.016, -0.132, 0.481, 0.013, 0.005, 0.003, 8), 0xffb7bf, 0, flat);
   add(
     head,
     brush([
-      [0, -0.153, 0.426, 0.004],
-      [0, -0.189, 0.416, 0.004],
+      [0, -0.163, 0.463, 0.005],
+      [0, -0.206, 0.455, 0.005],
     ]),
     ink,
     0,
@@ -570,12 +649,12 @@ function catHead(add, head, kind, kit) {
   add(
     head,
     brush([
-      [-0.09, -0.203, 0.401, 0],
-      [-0.055, -0.207, 0.409, 0.006],
-      [0, -0.188, 0.415, 0.006],
-      [0.04, -0.208, 0.41, 0.007],
-      [0.09, -0.205, 0.4, 0.007],
-      [0.129, -0.174, 0.397, 0.001],
+      [-0.098, -0.216, 0.428, 0],
+      [-0.056, -0.222, 0.442, 0.006],
+      [0, -0.206, 0.454, 0.006],
+      [0.043, -0.222, 0.444, 0.008],
+      [0.091, -0.214, 0.439, 0.007],
+      [0.131, -0.18, 0.424, 0.001],
     ]),
     ink,
     0,
@@ -583,9 +662,9 @@ function catHead(add, head, kind, kit) {
   );
   for (const s of sides) {
     for (const [x, y, z] of [
-      [0.101, -0.162, 0.409],
-      [0.134, -0.156, 0.395],
-      [0.151, -0.178, 0.393],
+      [0.101, -0.162, 0.435],
+      [0.134, -0.156, 0.416],
+      [0.151, -0.178, 0.411],
     ])
       add(head, ball(s * x, y, z, 0.005, 0.004, 0.004, 7), 0x994554, 0, flat);
   }
@@ -597,9 +676,9 @@ function catHead(add, head, kind, kit) {
 
 // suit, gloves, stitched piping, hardware, paw pads
 const outfits = [
-  { suit: 0x843d2b, panel: 0xb35a34, glove: 0x48212a, seam: 0xffba70, metal: brass, accent: 0x51ede8 },
-  { suit: 0x22273d, panel: 0x425373, glove: 0x15162b, seam: 0x92b5bb, metal: 0x86a8b7, accent: 0xaaff41 },
-  { suit: 0x3c3932, panel: 0x6a654a, glove: 0x382630, seam: 0xfbb664, metal: brass, accent: 0xff9f21 },
+  { suit: 0x523b36, panel: 0x705349, glove: 0x392729, seam: 0xbd9370, metal: 0xb1865a, accent: 0x75cdc2 },
+  { suit: 0x232737, panel: 0x383e50, glove: 0x111424, seam: 0x8c939e, metal: 0x86a8b7, accent: 0xaaff41 },
+  { suit: 0x403b35, panel: 0x70674e, glove: 0x33262b, seam: 0xc49962, metal: brass, accent: 0xff9f21 },
   { suit: 0x243761, panel: 0x385887, glove: 0x141b32, seam: gold, metal: brass, accent: gold },
 ];
 
@@ -647,82 +726,130 @@ function suit(add, chest, kind, palette) {
     suit,
     0.011
   );
-  add(chest, band(1.114, 0.146, 0.11, 0.134), glove, 0.006);
-  add(chest, band(1.14, 0.149, 0.018, 0.137), metal);
-  if (tux)
+  add(chest, band(1.129, 0.122, 0.084, 0.118), tux ? 0xf2eee3 : glove, 0.006);
+  if (tux) {
+    // White shirt, pointed lapels, satin knot and blade above a tailored jacket.
+    add(
+      chest,
+      loft([
+        [0.809, 0, 0, 0.153],
+        [0.945, 0.096, 0.042, 0.14],
+        [1.035, 0.129, 0.05, 0.115],
+        [1.138, 0.083, 0.057, 0.083],
+      ]),
+      0xf7fbf9
+    );
+    for (const s of sides) {
+      add(
+        chest,
+        brush([
+          [s * 0.117, 1.091, 0.081, 0.027, 0.018],
+          [s * 0.148, 1.015, 0.122, 0.041, 0.015],
+          [s * 0.091, 0.927, 0.151, 0.033, 0.016],
+          [s * 0.024, 0.824, 0.147, 0.018, 0.012],
+          [-s * 0.018, 0.772, 0.142, 0],
+        ]),
+        panel,
+        0.004
+      );
+      add(
+        chest,
+        brush([
+          [s * 0.085, 1.133, 0.101, 0.028, 0.012],
+          [s * 0.046, 1.082, 0.159, 0.033, 0.012],
+          [s * 0.058, 1.026, 0.17, 0],
+        ]),
+        0xfff9ef,
+        0.004
+      );
+    }
     add(
       chest,
       loft(
         [
-          [0.839, 0, 0, 0.148],
-          [0.978, 0.096, 0.039, 0.142],
-          [1.049, 0.119, 0.052, 0.109],
-          [1.121, 0.089, 0.056, 0.092],
+          [0.826, 0, 0, 0.163],
+          [0.864, 0.036, 0.012, 0.174],
+          [0.942, 0.029, 0.013, 0.187],
+          [1.04, 0.016, 0.012, 0.172],
+          [1.082, 0.037, 0.024, 0.165],
+          [1.092, 0, 0, 0.161],
         ],
-        20
+        12
       ),
-      0xf7fbf9
+      0x10121e,
+      0.004
     );
-  add(
-    chest,
-    brush([
-      [0, 0.721, 0.148, 0.01],
-      [0, 0.8, 0.137, 0.01],
-      [0, 0.967, tux ? 0.187 : 0.169, 0.011],
-      [0, 1.036, 0.163, 0.012],
-      [0, 1.115, 0.137, 0.01],
-    ]),
-    metal
-  );
-  add(chest, new THREE.TorusGeometry(0.025, 0.007, 6, 16).translate(0, 1.041, 0.17), seam, 0.004);
-  for (const s of sides) {
-    // Straps wrap around the shoulders, including the rear of the figure.
-    add(
-      chest,
-      brush(
-        [
-          [s * 0.121, 0.712, 0.104, 0.019, 0.012],
-          [s * 0.105, 0.856, 0.119, 0.028, 0.018],
-          [s * 0.128, 0.972, 0.139, 0.032, 0.018],
-          [s * 0.155, 1.065, 0.077, 0.034, 0.022],
-          [s * 0.151, 1.089, -0.018, 0.034, 0.02],
-          [s * 0.123, 1.01, -0.136, 0.032, 0.023],
-          [s * 0.101, 0.773, -0.117, 0.027, 0.014],
-        ],
-        10
-      ),
-      panel,
-      0.005
-    );
+    add(chest, box(0.113, 0.957, 0.16, 0.06, 0.012, 0.015), accent);
+  } else {
     add(
       chest,
       brush([
-        [s * 0.085, 0.751, 0.117, 0.002],
-        [s * 0.073, 0.841, 0.139, 0.004],
-        [s * 0.095, 0.958, 0.155, 0.004],
-        [s * 0.128, 1.053, 0.111, 0.003],
+        [0, 0.721, 0.148, 0.004],
+        [0, 0.8, 0.137, 0.005],
+        [0, 0.967, 0.169, 0.005],
+        [0, 1.036, 0.159, 0.006],
+        [0, 1.115, 0.12, 0.004],
       ]),
       seam
     );
-    buckle(add, chest, s * 0.12, 0.931, 0.147, 0.075, 0.052, palette);
-    if (big) {
-      add(chest, box(s * 0.117, 0.83, 0.116, 0.143, 0.138, 0.09, 0.024), panel, 0.006);
-      add(chest, box(s * 0.117, 0.87, 0.17, 0.145, 0.05, 0.024), glove, 0.004);
-      add(chest, ball(s * 0.117, 0.858, 0.186, 0.012), metal);
-    }
+    add(chest, box(0, 1.067, 0.141, 0.019, 0.04, 0.016), metal);
   }
-  add(chest, band(0.692, 0.211, 0.098, 0.165, 24), glove, 0.007);
-  add(chest, band(0.722, 0.213, 0.013, 0.167, 24), panel);
-  buckle(add, chest, 0, 0.691, 0.172, 0.143, 0.103, palette);
+  if (!tux)
+    for (const s of sides) {
+      // Straps wrap around the shoulders, including the rear of the figure.
+      add(
+        chest,
+        brush(
+          [
+            [s * 0.121, 0.712, 0.104, 0.019, 0.012],
+            [s * 0.105, 0.856, 0.119, 0.028, 0.018],
+            [s * 0.128, 0.972, 0.139, 0.032, 0.018],
+            [s * 0.155, 1.065, 0.077, 0.034, 0.022],
+            [s * 0.151, 1.089, -0.018, 0.034, 0.02],
+            [s * 0.123, 1.01, -0.136, 0.032, 0.023],
+            [s * 0.101, 0.773, -0.117, 0.027, 0.014],
+          ],
+          10
+        ),
+        big ? panel : suit,
+        big ? 0.005 : 0
+      );
+      add(
+        chest,
+        brush([
+          [s * 0.085, 0.751, 0.117, 0.002],
+          [s * 0.073, 0.841, 0.139, 0.004],
+          [s * 0.095, 0.958, 0.155, 0.004],
+          [s * 0.128, 1.053, 0.111, 0.003],
+        ]),
+        seam
+      );
+      if (big) buckle(add, chest, s * 0.12, 0.931, 0.147, 0.075, 0.052, palette);
+      if (big) {
+        add(chest, box(s * 0.117, 0.83, 0.116, 0.143, 0.138, 0.09, 0.024), panel, 0.006);
+        add(chest, box(s * 0.117, 0.87, 0.17, 0.145, 0.05, 0.024), glove, 0.004);
+        add(chest, ball(s * 0.117, 0.858, 0.186, 0.012), metal);
+      }
+    }
+  add(chest, band(0.692, 0.211, 0.073, 0.165, 24), glove, 0.007);
+  add(chest, band(0.719, 0.213, 0.008, 0.167, 24), panel);
+  buckle(add, chest, 0, 0.691, 0.172, 0.108, 0.067, palette);
   for (const s of sides) {
     const pouch = joint(chest, 'pouch' + s, s * 0.19, 0.68, 0.069);
-    pouch.rotation.y = 1.03 * s;
+    pouch.rotation.y = 1.18 * s;
+    if (!big) pouch.scale.set(0.72, s < 0 ? 0.78 : 0.56, 0.65);
     add(pouch, box(0, 0, 0, 0.118, 0.139, 0.075, 0.016), panel, 0.006);
     add(pouch, box(0, 0.034, 0.037, 0.119, 0.058, 0.027), suit, 0.004);
     add(pouch, ball(0, 0.015, 0.055, 0.014, 0.014, 0.006, 10), metal);
-    add(chest, box(s * 0.093, 0.694, 0.148, 0.032, 0.112, 0.035), panel);
+    add(chest, box(s * 0.093, 0.694, 0.148, 0.026, 0.086, 0.035), panel);
   }
-  // Compact comms pack reads from the chase camera.
+  if (!big) {
+    // A flat field radio clipped to the back of the belt, not a rucksack.
+    add(chest, box(-0.057, 0.718, -0.164, 0.113, 0.111, 0.047), glove, 0.005);
+    add(chest, box(-0.057, 0.753, -0.187, 0.108, 0.036, 0.015), panel);
+    add(chest, box(-0.082, 0.754, -0.196, 0.024, 0.009, 0.006), accent, 0, flat);
+    return;
+  }
   add(chest, box(0, 0.916, -0.165, 0.246, 0.264, 0.117, 0.039), glove, 0.008);
   add(chest, box(0, 0.907, -0.229, 0.205, 0.211, 0.04, 0.019), panel, 0.005);
   add(chest, box(0, 0.946, -0.253, 0.156, 0.095, 0.023), glove);
@@ -734,18 +861,48 @@ function suit(add, chest, kind, palette) {
 
 const up = new V(0, 1, 0),
   delta = new V();
-function span(node, a, b, length) {
+const down = new V(0, -1, 0), flip = new THREE.Quaternion(1, 0, 0, 0);
+function span(node, a, b, length, descending = false) {
   delta.subVectors(b, a);
   node.position.copy(a);
   node.scale.y = delta.length() / length;
-  node.quaternion.setFromUnitVectors(up, delta.normalize());
+  // Swing sleeves from -Y: mapping +Y directly to a hanging arm flips
+  // the cuff over when the wrist crosses directly under the elbow.
+  node.quaternion.setFromUnitVectors(descending ? down : up, delta.normalize());
+  if (descending) node.quaternion.multiply(flip);
 }
-function leg(add, rig, s, palette, bulk) {
+// Equal-length two-link solve. Project the bend direction onto the plane
+// normal to the reach, so the planted sole and the grip remain exact targets.
+const pole = new V();
+function bend(mid, a, b, radius, x, y, z) {
+  delta.subVectors(b, a);
+  const offset = sqrt(Math.max(0, radius * radius - delta.lengthSq() * 0.25));
+  delta.normalize();
+  pole.set(x, y, z).addScaledVector(delta, -pole.dot(delta)).normalize();
+  mid.lerpVectors(a, b, 0.5).addScaledVector(pole, offset);
+}
+const { lerp, clamp } = THREE.MathUtils;
+export function strideLength(low, rope) {
+  return lerp(lerp(1.72, 1, low), 1.24, rope);
+}
+// One cycle is the distance between two plants of the same paw. During
+// support it travels backwards at floor speed; a cubic catches up in swing
+// with matching endpoint velocities. Forepaws land a quarter cycle later.
+function track(out, phase, support, length, lift) {
+  const u = phase - Math.floor(phase);
+  const f = Math.max(0, (u - support) / (1 - support));
+  out.z = length * (support / 2 - u + f * f * (3 - 2 * f));
+  out.y = lift * sin(PI * f) ** 2;
+}
+function leg(add, rig, s, palette, bulk, kind) {
   const { suit, panel, glove, seam, metal } = palette;
   const foot = joint(rig, 'boot' + s),
     shin = joint(rig, 'shin' + s),
     thigh = joint(rig, 'thigh' + s);
-  for (const part of [foot, shin, thigh]) part.scale.x = part.scale.z = bulk;
+  const heavy = kind >= 2;
+  foot.scale.set(bulk * (heavy ? 0.95 : 0.81), heavy ? 1 : 0.86, bulk * 0.94);
+  shin.scale.x = shin.scale.z = bulk * (heavy ? 1 : 0.91);
+  thigh.scale.x = thigh.scale.z = bulk * 1.04;
   add(
     foot,
     loft([
@@ -782,14 +939,15 @@ function leg(add, rig, s, palette, bulk) {
     panel
   );
   add(foot, band(0.15, 0.102, 0.049, 0.097), panel, 0.004);
-  add(foot, box(s * 0.081, 0.153, 0.068, 0.035, 0.041, 0.029), metal);
+  add(foot, box(s * 0.081, 0.153, 0.068, 0.025, 0.026, 0.02), metal);
   add(
     shin,
     loft(
       [
         [-0.048, 0.06, 0.062],
         [0, 0.081, 0.079],
-        [0.103, 0.094, 0.092],
+        [0.054, 0.076, 0.074],
+        [0.138, 0.098, 0.096, -0.009],
         [0.21, 0.087, 0.085],
         [0.25, 0.044, 0.047],
       ],
@@ -798,19 +956,18 @@ function leg(add, rig, s, palette, bulk) {
     glove,
     0.007
   );
-  add(shin, band(0.162, 0.103, 0.08, 0.102), panel, 0.006);
-  add(shin, band(0.19, 0.104, 0.014), metal);
-  add(shin, ball(0, 0.218, 0.019, 0.089, 0.09, 0.089), suit, 0.006);
-  add(shin, ball(0, 0.223, 0.086, 0.061, 0.066, 0.028), glove);
+  add(shin, band(0.17, 0.102, heavy ? 0.044 : 0.022, 0.1), heavy ? panel : glove, 0.004);
+  add(shin, ball(0, 0.218, 0.01, 0.086, 0.056, 0.087), suit, 0.006);
+  if (heavy) add(shin, ball(0, 0.223, 0.08, 0.061, 0.049, 0.028), glove);
   add(
     thigh,
     loft(
       [
         [-0.038, 0.052, 0.061],
         [0, 0.08, 0.079],
-        [0.094, 0.088, 0.089],
-        [0.195, 0.104, 0.11],
-        [0.253, 0.1, 0.09],
+        [0.094, 0.096, 0.094],
+        [0.195, 0.112, 0.122],
+        [0.253, 0.102, 0.097],
         [0.29, 0.041, 0.043],
       ],
       16
@@ -818,8 +975,12 @@ function leg(add, rig, s, palette, bulk) {
     suit,
     0.007
   );
-  add(thigh, band(0.118, 0.095, 0.047, 0.097), glove, 0.004);
-  add(thigh, box(s * 0.09, 0.12, 0.02, 0.023, 0.058, 0.056), metal);
+  if (heavy || s < 0) {
+    add(thigh, band(0.134, 0.109, 0.028, 0.113), glove, 0.004);
+    add(thigh, box(s * 0.104, 0.145, 0.018, 0.048, 0.089, 0.098), panel, 0.004);
+    add(thigh, box(s * 0.127, 0.164, 0.018, 0.019, 0.034, 0.099), glove);
+    add(thigh, ball(s * 0.138, 0.158, 0.018, 0.006, 0.007, 0.01), metal);
+  }
   add(
     thigh,
     brush([
@@ -832,20 +993,34 @@ function leg(add, rig, s, palette, bulk) {
   const ankle = new V(),
     knee = new V(),
     hip = new V();
-  return (pelvis, cycle, stride, lift, crouch, hero, jump) => {
-    hip
-      .set(s * 0.102 * bulk, 0, 0)
-      .applyQuaternion(pelvis.quaternion)
-      .add(pelvis.position);
-    const stance = (hero ? 0.237 : crouch ? 0.204 : 0.148) * bulk;
-    const step = jump ? -0.07 + s * 0.152 : hero ? s * 0.081 : s * stride - (crouch ? 0.299 : 0);
-    const height = jump ? 0.16 + s * 0.056 : Math.max(0, s * cycle) * lift;
-    foot.position.set(s * stance, height, step);
-    foot.rotation.set(0, s * (hero ? 0.34 : 0.145), 0);
-    ankle.set(s * stance, height + 0.145, step);
-    knee.lerpVectors(hip, ankle, 0.5);
-    knee.z += crouch ? 0.223 : jump ? 0.168 : 0.052 + 0.63 * height;
-    knee.x += s * (crouch ? 0.061 : 0.007);
+  const footstep = new V();
+  return (pelvis, m) => {
+    const { hero, low, gait, cycle, air, walk, phase, forward, sideways } = m;
+    hip.set(s * 0.102 * bulk, 0, 0).applyQuaternion(pelvis.quaternion).add(pelvis.position);
+    if (kind === 3 || hero) {
+      foot.position.set(s * (hero ? 0.264 : 0.16) * bulk,
+        hero ? 0 : Math.max(0, s * cos(phase)) ** 2 * gait * 0.17,
+        hero ? s * 0.134 : s * walk * 0.264);
+    } else {
+      track(footstep, cycle + (s < 0 ? 0.5 : 0), lerp(0.47, 0.61, low), m.length, lerp(0.185, 0.087, low));
+      const shift = footstep.z * gait;
+      foot.position.set(
+        s * lerp(0.16, 0.175, low) * bulk + shift * sideways,
+        footstep.y * gait,
+        -0.607 * low + s * (1 - gait) * 0.072 + shift * forward
+      );
+      const { rope, climbing, pull, tuck } = m;
+      foot.position.x = lerp(foot.position.x, s * (0.023 + footstep.y * 0.48), rope);
+      foot.position.y = lerp(foot.position.y, (0.215 + s * 0.09) * tuck, air);
+      foot.position.z = lerp(foot.position.z, (-0.116 + s * 0.234) * tuck, air);
+      foot.position.y = lerp(foot.position.y, 0.25 - s * 0.194 * pull, climbing);
+      foot.position.z = lerp(foot.position.z, 0.165 + s * 0.074 * sin(m.ladder), climbing);
+    }
+    foot.rotation.set(foot.position.y * 0.8 - m.climbing * 0.25,
+      s * (hero ? 0.42 : 0.15 - low * 0.08) * (1 - m.rope), 0);
+    ankle.copy(foot.position);
+    ankle.y += 0.145;
+    bend(knee, hip, ankle, 0.38, s * (hero ? 0.45 : 0.14 + 0.74 * low), 0, 1);
     span(shin, ankle, knee, 0.223);
     span(thigh, knee, hip, 0.25);
   };
@@ -862,11 +1037,14 @@ function pointer(add, paw) {
   return pen;
 }
 function arm(add, rig, s, kind, palette, bulk) {
-  const { suit, panel, glove, metal, seam } = palette;
+  const { suit, panel, glove, metal } = palette;
   const upper = joint(rig, 'shoulder' + s),
     lower = joint(rig, 'elbow' + s),
     paw = joint(rig, 'paw' + s);
-  const big = kind === 2;
+  const big = kind === 2,
+    dog = kind === 3,
+    tux = kind === 1;
+  const sleeve = tux ? suit : dog ? 0xb47c5b : big ? 0xeb8f39 : 0xf6c29e;
   upper.scale.x = upper.scale.z = lower.scale.x = lower.scale.z = bulk;
   add(
     upper,
@@ -882,13 +1060,32 @@ function arm(add, rig, s, kind, palette, bulk) {
       ],
       16
     ),
-    big ? 0xf38b35 : suit,
+    sleeve,
     0.008
   );
-  if (big) add(upper, ball(0, 0.11, 0.019, 0.096, 0.113, 0.087), 0xff9d36, 0.006);
-  add(upper, band(0.036, 0.104, 0.084), panel, 0.005);
-  add(upper, band(0.071, 0.104, 0.016), metal);
-  add(upper, ball(0, 0.216, 0, 0.069), glove, 0.005);
+  if (big) {
+    add(upper, ball(0, 0.102, 0, 0.094, 0.11, 0.087), sleeve, 0.006);
+    add(upper, band(0.081, 0.095, 0.027), 0x9d451e);
+    add(upper, band(0.122, 0.094, 0.018), 0x9d451e);
+  } else {
+    add(
+      upper,
+      loft(
+        [
+          [-0.08, 0, 0],
+          [-0.054, 0.076, 0.078],
+          [0.016, 0.1, 0.1],
+          [0.091, 0.091, 0.091],
+          [0.112, 0.086, 0.087],
+        ],
+        16
+      ),
+      suit,
+      0.007
+    );
+    add(upper, band(0.105, 0.091, 0.014), panel);
+  }
+  add(upper, ball(0, 0.216, 0, 0.063), sleeve);
   add(
     lower,
     loft(
@@ -902,67 +1099,122 @@ function arm(add, rig, s, kind, palette, bulk) {
       ],
       16
     ),
+    sleeve,
+    0.007
+  );
+  add(lower, band(0.161, 0.073, big ? 0.095 : 0.052), tux ? 0xfaf8ef : glove, 0.005);
+  add(lower, band(0.15, 0.074, 0.009), panel);
+  add(lower, box(s * 0.071, 0.162, 0, 0.014, 0.023, 0.048), metal);
+  paw.scale.setScalar(bulk);
+  add(
+    paw,
+    loft(
+      [
+        [-0.083, 0, 0],
+        [-0.066, 0.05, 0.046],
+        [-0.028, 0.064, 0.062],
+        [0.041, 0.066, 0.061],
+        [0.073, 0.044, 0.043],
+        [0.08, 0, 0],
+      ],
+      16
+    ),
     glove,
     0.007
   );
-  add(lower, band(0.107, 0.088, 0.092), panel, 0.006);
-  add(lower, band(0.144, 0.088, 0.015), metal);
-  add(lower, band(0.067, 0.089, 0.014), seam);
-  paw.scale.setScalar(bulk);
-  add(paw, ball(0, 0, 0, 0.092, 0.09, 0.08), glove, 0.008);
+  const tips = tux ? 0xf4eee5 : kind === 0 ? cream : glove;
   for (let i = -1; i <= 1; i++) {
-    add(paw, ball(0.022 * s, 0.05 * i, 0.054, 0.064 - 0.005 * Math.abs(i), 0.035, 0.04, 12), glove, 0.004);
-    add(paw, ball(0.009 * s, 0.05 * i, 0.09, 0.025, 0.013, 0.007, 10), panel);
+    const reach = 0.049 - 0.005 * Math.abs(i);
+    add(paw, ball(0.014 * s, 0.039 * i, reach, 0.047, 0.026, 0.035, 12), glove, 0.004);
+    add(paw, ball(-0.009 * s, 0.039 * i, reach + 0.02, 0.031, 0.02, 0.02, 10), tips);
   }
-  add(paw, ball(-s * 0.055, 0.043, 0.039, 0.043, 0.058, 0.048, 12), glove, 0.005);
+  add(paw, ball(-s * 0.044, 0.038, 0.034, 0.032, 0.041, 0.036, 12), glove, 0.005);
+  add(paw, ball(-s * 0.044, 0.036, 0.058, 0.022, 0.026, 0.021, 12), tips);
   const pen = s < 0 && kind !== 3 ? pointer(add, paw) : null;
-  const shoulder = new V(),
-    elbow = new V();
+  const shoulder = new V(), elbow = new V(), reach = new V(), fore = new V();
   return {
-    paw,
-    pose(pelvis, walk, hero, jump, aim, crouch, breath) {
+    paw, pen,
+    pose(pelvis, m) {
+      const { hero, aim, low, walk, breath, gait, cycle, air, forward, sideways } = m;
+      track(fore, cycle + (s < 0 ? 0.5 : 0) - 0.25, 0.61, 1, 0.079);
+      const shift = fore.z * gait;
       shoulder
-        .set(s * (kind === 3 ? 0.246 : 0.213) * bulk, kind === 3 ? 0.55 : 0.393, 0)
+        .set(s * (dog ? 0.246 : 0.213 - 0.025 * low) * bulk, dog ? 0.671 : 0.476 + 0.114 * low, 0)
         .applyQuaternion(pelvis.quaternion)
         .add(pelvis.position);
+      // Slide the shoulder blade over the ribs during extension.
+      shoulder.z += low * shift * forward * 0.2;
+      shoulder.x += low * shift * sideways * 0.18;
       const p = paw.position;
       paw.rotation.set(0, -s * 0.28, 0);
-      if (pen) pen.visible = hero || aim;
-      if (kind === 3 && s < 0) {
-        p.set(-0.48, 1.218, 0.371);
-        elbow.set(-0.546, 0.942 + breath, 0.092);
-        paw.rotation.set(PI / 2, 0, 0);
-      } else if (hero) {
-        if (s < 0) {
-          p.set(-0.53 * bulk, 1.062 + breath, 0.26);
-          elbow.set(-0.432 * bulk, 0.815 + breath, 0.093);
-          paw.rotation.set(0.08, -0.2, 0.27);
-        } else {
-          p.set(0.245 * bulk, 0.732 + breath, 0.142);
-          elbow.set(0.441 * bulk, 0.829 + breath, -0.031);
-          paw.rotation.set(0.22, -0.13, -0.54);
-        }
-      } else if (aim && s < 0) {
-        p.set(-0.226 * bulk, shoulder.y - 0.055, shoulder.z + 0.48);
-        elbow.lerpVectors(shoulder, p, 0.5);
-        elbow.y -= 0.062;
-        paw.rotation.set(PI / 2, 0, 0);
-      } else if (jump) {
-        p.set(s * 0.568 * bulk, 1.079 + s * 0.11, 0.164);
-        elbow.lerpVectors(shoulder, p, 0.56);
-        elbow.y -= 0.097;
-      } else {
-        p.set(
-          s * 0.313 * bulk,
-          shoulder.y - (kind === 3 ? 0.529 : 0.405) + 0.12 * Math.abs(walk) + (crouch ? 0.12 : 0),
-          shoulder.z + 0.119 - s * walk * 0.302 + (crouch ? 0.1 : 0)
-        );
-        elbow.lerpVectors(shoulder, p, 0.51);
-        elbow.x += s * 0.051;
-        elbow.z -= 0.088;
+      if (pen) {
+        pen.visible = hero || aim > 0.35;
+        pen.position.x = -0.022 + 0.052 * low;
+        pen.rotation.x = low * PI / 2;
       }
-      span(upper, shoulder, elbow, 0.216);
-      span(lower, elbow, p, 0.23);
+      if (dog && s < 0) {
+        p.set(-0.48, 1.218, 0.371);
+        bend(elbow, shoulder, p, 0.35, -0.75, -1, -0.56);
+        paw.rotation.set(PI / 2, 0, 0);
+      } else if (dog) {
+        p.set(0.48, shoulder.y - 0.59 + 0.104 * Math.abs(walk), shoulder.z + 0.112 - walk * 0.276);
+        bend(elbow, shoulder, p, 0.35, 0.52, -0.4, -1);
+      } else {
+        if (hero) {
+          if (s < 0) {
+            p.set(-0.49 * bulk, 1.385 + breath, 0.382);
+            paw.rotation.set(0.06, -0.23, 0.27);
+          } else {
+            p.set(0.217 * bulk, 0.963 + breath, 0.128);
+            paw.rotation.set(0.34, -0.18, -0.68);
+          }
+        } else {
+          const swing = -s * walk;
+          p.set(shoulder.x + s * 0.096,
+            shoulder.y - 0.505 + swing * swing * 0.115 + swing * 0.078,
+            shoulder.z + 0.142 + swing * 0.285);
+          paw.rotation.set(0.36 - 0.48 * swing, -s * 0.28, s * 0.13);
+          const { rope, climbing, pull, balance, focus, tap, tuck, land } = m;
+          p.y += breath + land * 0.125;
+          p.z += land * 0.108;
+          // Gather on ascent, then open out before touchdown.
+          reach.set(shoulder.x + s * (0.49 - 0.15 * tuck), shoulder.y + s * 0.126 - 0.115 * tuck,
+            shoulder.z + 0.132 + 0.193 * tuck);
+          p.lerp(reach, air);
+          paw.rotation.z = lerp(paw.rotation.z, s * 0.78, air);
+          reach.set(shoulder.x + s * 0.527, shoulder.y - 0.092 - s * balance * 0.127,
+            shoulder.z + 0.087 - s * walk * 0.085);
+          p.lerp(reach, rope);
+          paw.rotation.z = lerp(paw.rotation.z, -s * 1.24, rope);
+          reach.set(s * 0.21 * bulk, shoulder.y + 0.16 + s * pull * 0.263,
+            0.365 - s * 0.072 * sin(m.ladder));
+          p.lerp(reach, climbing);
+          paw.rotation.x = lerp(paw.rotation.x, 0, climbing);
+          reach.set(s < 0 ? 0.01 : 0.132 + 0.026 * tap, 1.137 + breath + (s > 0 ? 0.063 + tap * 0.026 : 0), 0.391);
+          p.lerp(reach, focus);
+          paw.rotation.z = lerp(paw.rotation.z, -s * 0.91, focus);
+          if (s < 0) {
+            reach.set(shoulder.x, shoulder.y - 0.028, shoulder.z + 0.563);
+            p.lerp(reach, +aim);
+            paw.rotation.x = lerp(paw.rotation.x, PI / 2, +aim);
+            paw.rotation.y *= 1 - aim;
+            paw.rotation.z *= 1 - aim;
+          }
+          // Turn the gloves palm down; the broadest knuckle is 0.066
+          // from the centre. Work in rig space, not bobbing chest space.
+          reach.set(s * 0.178 * bulk + shift * sideways, 0.066 * bulk + fore.y * gait,
+            0.283 - s * (1 - gait) * 0.064 + shift * forward);
+          p.lerp(reach, low);
+          paw.rotation.x *= 1 - low;
+          paw.rotation.y *= 1 - low;
+          paw.rotation.z = lerp(paw.rotation.z, -s * PI / 2, low);
+          reach.subVectors(p, shoulder).clampLength(0, 0.577);
+          p.copy(shoulder).add(reach);
+        }
+        bend(elbow, shoulder, p, 0.29, s * (hero && s > 0 ? 1.6 : 0.42 - low * 0.54), -1 + low * 0.9, -0.76);
+      }
+      span(upper, shoulder, elbow, 0.216, !dog);
+      span(lower, elbow, p, 0.23, !dog);
     },
   };
 }
@@ -970,9 +1222,10 @@ function arm(add, rig, s, kind, palette, bulk) {
 function catTail(add, rig, kind) {
   const root = joint(rig, 'tail'),
     tip = joint(root, 'tail-tip', 0.745, 0.128, -0.433);
-  const fur = kind === 1 ? 0x232237 : kind === 2 ? 0xff9f37 : pink;
+  const fur = kind === 1 ? 0x232237 : kind === 2 ? 0xff9f37 : 0xf19491;
   const light = kind === 1 ? 0xf4f5ff : cream;
-  const thickness = kind === 2 ? 1.35 : kind === 1 ? 0.9 : 1;
+  const thickness = kind === 2 ? 1 : kind === 1 ? 0.64 : 0.79;
+  root.scale.set(0.79, 0.83, 1);
   function section(node, points, second) {
     const g = brush(
       points.map(([x, y, z, r]) => [x, y, z, r * thickness]),
@@ -1014,20 +1267,26 @@ function catTail(add, rig, kind) {
     ],
     true
   );
-  return (pelvis, t, moving, crouch, hero, fallen) => {
+  return (pelvis, t, m, fallen) => {
     root.position.copy(pelvis.position);
     root.position.z -= 0.119;
     if (fallen) {
-      root.rotation.set(0, -0.74, 0.07);
+      root.rotation.set(0, -1.02, 0.07);
       tip.rotation.set(0, 0, 0.2);
       return;
     }
+    const { hero, low, gait, phase, air, rope, balance, land, climbing } = m;
+    const sweep = (0.095 + 0.061 * low) * gait;
+    const stream = low + (1 - low) * (air + rope + climbing);
+    // A counter-swing at the base reaches the tip after the weight transfer.
     root.rotation.set(
-      crouch ? 0.22 : 0,
-      (hero ? -0.23 : crouch ? 0.53 : 0.12) + 0.18 * sin(2 * t),
-      (crouch ? 0.08 : moving ? -0.18 : 0.054) + 0.103 * sin(t * 2.7)
+      0.044 * stream + 0.086 * air - 0.14 * land,
+      (hero ? -0.23 : 0.12 + 0.73 * stream) + 0.21 * sin(2 * t) + sweep * sin(phase - 0.55) - rope * balance * 0.47,
+      0.054 - 0.16 * gait - 0.096 * stream + 0.114 * sin(t * 2.7)
     );
-    tip.rotation.set(0.16 * sin(t * 2), 0, 0.19 * sin(t * 2.7 - 0.64));
+    tip.rotation.set(0.18 * sin(t * 2 - 0.53) - 0.41 * stream,
+      0.11 * sin(t * 2.1 - 0.76) + sweep * sin(phase - 1.4),
+      -0.49 * stream + 0.24 * sin(t * 2.7 - 0.84) + sweep * sin(phase - 1.02));
   };
 }
 
@@ -1076,8 +1335,9 @@ function guardUniform(add, chest, palette) {
         [1.113, 0.391, 0.281],
         [1.208, 0.379, 0.254],
         [1.279, 0.301, 0.194],
-        [1.32, 0.206, 0.166],
-        [1.424, 0.17, 0.148],
+        [1.346, 0.247, 0.173],
+        [1.424, 0.19, 0.165],
+        [1.453, 0.173, 0.15],
       ],
       28
     ),
@@ -1577,7 +1837,9 @@ export function createActor(kind, kit) {
   const pelvis = joint(rig, 'pelvis');
   const chest = joint(pelvis, 'torso', 0, -0.619, 0);
   const dog = kind === 3;
-  const head = joint(chest, 'head', 0, dog ? 1.76 : 1.49, 0.027);
+  const head = joint(chest, 'head', 0, dog ? 1.725 : 1.49, 0.027);
+  // Keep the sculpt, optics and speech sockets in one local face space.
+  head.scale.setScalar(dog ? 0.687 : 0.61);
   const eyes = dog ? guardHead(add, head) : catHead(add, head, kind, kit);
   const lids = joint(head, 'closed-eyes');
   if (eyes.length)
@@ -1597,31 +1859,44 @@ export function createActor(kind, kit) {
           ];
       add(lids, brush(line), ink, 0, flat);
     }
-  const mouth = dog ? null : joint(head, 'mouth', 0, -0.196, 0.416);
+  const mouth = dog ? null : joint(head, 'mouth', 0, -0.214, 0.451);
   if (mouth) {
     // Pivot at the smile; the tongue rides the lower edge as the jaw drops.
     add(mouth, ball(0, -0.025, -0.006, 0.061, 0.034, 0.013), 0x471732, 0, flat);
     add(mouth, ball(0.003, -0.042, 0.002, 0.037, 0.014, 0.006, 12), 0xff6685, 0, flat);
   }
   const bulk = dog ? 1.54 : kind === 2 ? 1.19 : kind === 1 ? 0.9 : 0.96;
-  if (dog) guardUniform(add, chest, palette);
-  else {
-    const clothes = joint(chest, 'outfit');
-    clothes.scale.set(bulk, 1, sqrt(bulk));
-    suit(add, clothes, kind, palette);
-  }
-  const gear = dog ? guardGear(add, head, chest) : null;
+  // Stretch above the hip, keeping the belt and all uniform pins together.
+  const clothes = joint(chest, 'outfit');
+  clothes.scale.set(dog ? 1 : bulk, dog ? 1.21 : 1.24, dog ? 1 : sqrt(bulk));
+  clothes.position.y = 0.619 * (1 - clothes.scale.y);
+  if (dog) guardUniform(add, clothes, palette);
+  else suit(add, clothes, kind, palette);
+  const gear = dog ? guardGear(add, head, clothes) : null;
   const tail = dog ? null : catTail(add, rig, kind);
-  const legs = sides.map((s) => leg(add, rig, s, palette, bulk));
+  const legs = sides.map((s) => leg(add, rig, s, palette, bulk, kind));
   const arms = sides.map((s) => arm(add, rig, s, kind, palette, bulk));
   const hand = dog ? flashlight(add, rig) : joint(arms[0].paw, 'hand', 0, 0, 0.088);
+  const motion = {}, inverse = new THREE.Quaternion();
   add.finish();
   function pose(
     t,
     {
       moving = false,
       crouch = false,
+      cycle = t * (crouch ? 2 : 2.45),
+      forward = 1,
+      sideways = 0,
       jump = false,
+      vy = 0,
+      land = 0,
+      accel = 0,
+      rope = 0,
+      climbing = 0,
+      climbCycle = cycle,
+      shadow = 0,
+      scout = 0,
+      hack = 0,
       aim = false,
       hero = false,
       fallen = false,
@@ -1635,24 +1910,40 @@ export function createActor(kind, kit) {
     } = {}
   ) {
     rig.rotation.x = fallen ? -PI / 2 : 0;
-    rig.position.set(0, fallen ? (dog ? 0.46 : 0.387) : 0, fallen ? 1 : 0);
+    rig.position.set(0, fallen ? (dog ? 0.314 : kind === 2 ? 0.307 : 0.266) : 0, fallen ? 1 : 0);
     if (fallen) moving = jump = hero = aim = crouch = false;
     if (dog) hero = aim = false;
-    const running = moving && !jump && !hero;
-    const phase = t * (dog ? (rush ? 13 : 8.6) : crouch ? 8 : 13);
-    const walk = running ? sin(phase) : 0;
+    const low = dog || hero ? 0 : +crouch;
+    const ladder = 2 * PI * climbCycle, pull = cos(ladder);
+    const balance = sin(2.94 * t) + 0.28 * sin(t * 5.43);
+    const focus = Math.min(1, hack + scout), tap = sin(t * (14 + 5 * hack));
+    const tuck = land > 0 ? 0 : 0.24 + 0.76 * THREE.MathUtils.smoothstep(vy, -6, 0);
+    const air = +jump;
+    const gait = hero ? 0 : +moving * (1 - air);
+    const phase = dog ? t * (rush ? 13 : 8.6) : cycle * 2 * PI;
+    const walk = gait * (dog ? sin(phase) : cos(phase + 0.14) * forward);
     const breath = 0.012 * sin(t * 2.85);
-    const bob = running ? (crouch ? 0.015 : 0.043) * (Math.abs(cos(phase)) - 1) : breath;
-    const lean = crouch ? 1.035 : jump ? 0.19 : running ? 0.15 : 0;
-    const twist = hero ? 0.43 : walk * 0.115;
-    pelvis.position.set(hero ? 0.035 : 0, 0.619 + bob - (crouch ? 0.302 : 0), crouch ? -0.37 : 0);
-    pelvis.rotation.set(lean, twist, hero ? 0.065 : 0.032 * walk, 'YXZ');
-    head.rotation.set(
-      -lean * (crouch ? 0.93 : 0.76) + 0.022 * sin(2 * t),
-      look - twist + 0.044 * sin(t * 1.6),
-      (hero ? -0.15 : 0) + 0.019 * sin(t * 2),
-      'YXZ'
-    );
+    const bob = dog ? gait * 0.043 * (Math.abs(cos(phase)) - 1) :
+      -gait * lerp(0.077 + 0.028 * cos(phase * 2), 0.009 * cos(phase * 2), low);
+    const load = 0.15 * land + air * (0.028 + 0.064 * clamp(vy / 7, 0, 1));
+    const idle = dog || hero || fallen ? 0 : (1 - gait) * (1 - air) * sin(t * 1.47);
+    const upright = 0.19 * gait * forward + air * (0.19 + 0.015 * vy) + 0.18 * land +
+      0.121 * accel * forward + 0.084 * focus + 0.112 * climbing + 0.049 * shadow + idle * 0.018;
+    const lean = dog ? gait * 0.12 : lerp(upright, 1.55 + 0.026 * gait * sin(phase * 2) + idle * 0.012, low);
+    const twist = hero ? 0.52 : walk * lerp(0.134, 0.054, low) + 0.085 * climbing * pull + idle * 0.028;
+    const hipHeight = dog ? 0.82 : lerp(0.862 - load - 0.046 * climbing - 0.042 * shadow, 0.508 - 0.021 * shadow, low);
+    pelvis.position.set(hero ? 0.035 : 0.022 * walk + 0.018 * idle + 0.047 * balance * rope,
+      hipHeight + bob + breath * (1 - gait * 0.78), -0.35 * low - 0.081 * land - 0.086 * climbing);
+    pelvis.rotation.set(lean, twist, hero ? 0.065 : 0.032 * walk - 0.127 * sideways * gait + 0.11 * balance * rope, 'YXZ');
+    if (!dog) {
+      clothes.scale.y = 1.24 + 0.211 * low;
+      clothes.position.y = 0.619 * (1 - clothes.scale.y);
+      head.position.set(0, 1.49 + 0.025 * low, 0.027 - 0.182 * low);
+    }
+    // Stabilise the gaze in rig space even with the spine nearly horizontal.
+    head.rotation.set(0.24 * lean * (1 - low) + 0.022 * sin(2 * t) + 0.33 * focus - 0.31 * climbing + 0.144 * rope,
+      look + 0.044 * sin(t * 1.6), (hero ? -0.085 : 0) + 0.019 * sin(t * 2), 'YXZ');
+    head.quaternion.premultiply(inverse.copy(pelvis.quaternion).invert());
     if (dog) {
       gear(helmet, butler);
       head.rotation.x += sleep ? 0.32 + 0.055 * sin(t * 3) : -raise * 0.53;
@@ -1666,33 +1957,28 @@ export function createActor(kind, kit) {
       eye.scale.y = openness * (kind === 2 ? 0.87 : 1);
       eye.visible = !lids.visible;
     }
-    for (const step of legs)
-      step(
-        pelvis,
-        cos(phase),
-        walk * (crouch ? 0.141 : 0.232),
-        running ? (crouch ? 0.067 : 0.139) : 0,
-        crouch,
-        hero,
-        jump
-      );
-    for (const arm of arms) arm.pose(pelvis, walk, hero, jump, aim, crouch, breath);
+    Object.assign(motion, { hero, aim, gait, cycle, low, air, phase, breath, forward, sideways,
+      land, rope, balance, climbing, ladder, pull, focus, tap, tuck,
+      walk: walk + (!dog && !fallen ? 0.26 * (1 - gait) + 0.068 * idle : 0), length: strideLength(low, rope) });
+    for (const step of legs) step(pelvis, motion);
+    for (const arm of arms) arm.pose(pelvis, motion);
     if (!dog) {
       const speech = Math.min(1, voice * 5);
       mouth.visible =
-        !fallen && (speech > 0.08 || jump || (moving && !crouch) || (hero && sin(t * 1.7) > 0.7));
+        !fallen && (speech > 0.08 || air > 0.45 || (gait > 0.6 && low < 0.15) || (hero && sin(t * 1.7) > 0.7));
       mouth.scale.set(
         0.83 + 0.12 * cos(t * 13),
         speech > 0.08
           ? 0.24 + speech * (0.55 + 0.33 * sin(t * 24))
-          : jump
+          : air > 0.45
             ? 1
             : 0.45 + 0.16 * cos(t * (moving ? 9 : 4)),
         1
       );
-      if (hero || aim) hand.position.set(-0.022, 0.32, 0.022);
+      const pen = arms[0].pen;
+      if (pen.visible) hand.position.set(0, 0.316, 0).applyQuaternion(pen.quaternion).add(pen.position);
       else hand.position.set(0, 0, 0.088);
-      tail(pelvis, t, running, crouch, hero, fallen);
+      tail(pelvis, t, motion, fallen);
     }
   }
   Object.assign(actor.userData, { pose, hand });

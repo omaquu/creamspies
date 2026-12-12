@@ -40,8 +40,8 @@ function blueprint(m, r) {
     )
     .join('');
   const start = m.entries[r];
-  return `<svg viewBox="-34 -58 68 85" class="blueprint" aria-label="Venue floor plan">
- <g fill="none" stroke="#63cce1" stroke-width=".4"><path d="M-24 14V-54H24V14H4V23H-4V14Z" fill="#15436177"/><path stroke-width=".82" d="M-28-48v-9h9M19-57h9v9M-28 11v9h9M19 20h9v-9"/></g>
+  return `<svg viewBox="-37 -67 74 94" class="blueprint" aria-label="Venue floor plan">
+ <g fill="none" stroke="#63cce1" stroke-width=".4"><path d="M-${m.halfWidth} 14V${m.north}H${m.halfWidth}V14H4V23H-4V14Z" fill="#15436177"/><path stroke-width=".82" d="M-35-56v-9h9M26-65h9v9M-35 11v9h9M26 20h9v-9"/></g>
  ${walls}${m.doors.map((a) => rect(a, '#ff8362')).join('')}
  <g fill="#ffe58a" stroke="#492f2c" stroke-width=".23">${m.stations.map((t) => `<path transform="translate(${t.x} ${t.z})" d="M0 -1.5L1.5 0L0 1.5L-1.5 0Z"/>`).join('')}</g>
  ${start ? `<path d="M${start.x} ${start.z}L${start.x} -3H${r === 1 ? 18 : -1.6}" fill="none" stroke="${ROUTE_COLORS[r]}" stroke-width=".63" stroke-dasharray="1.1 .65"/>` : ''}

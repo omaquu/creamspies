@@ -1,3 +1,6 @@
+import { startBoss, bossUse, bossStep } from './bosses.js';
+import { streetState, streetPlayer, scout, doJump, skill } from './street.js';
+import { inShade, atLink, cut, outsideStep, splice } from './night.js';
 import { fire, updateGadgets, zip } from './gadgets.js';
 import { spawnSecurity, security } from './security.js';
 import { campaign, plan, interact, action, emit, advanceHazards, hazard } from './campaign.js';
@@ -12,7 +15,7 @@ const validId = (id) =>
   !Object.hasOwn(Object.prototype, id) &&
   id !== 'prototype';
 
-export function newGame(id = 'host', kind = 0) {
+export function newGame(id = 'host', kind = 0, noir = false) {
   if (!validId(id)) id = 'host';
   const s = {
     host: id,
@@ -27,6 +30,7 @@ export function newGame(id = 'host', kind = 0) {
     effects: [],
     events: [],
     serial: 0,
+    ...(noir ? streetState() : {}),
   };
   addPlayer(s, id, kind);
   return s;
@@ -73,6 +77,11 @@ export function addPlayer(s, id, kind = 0) {
     grace: 0,
     voice: 0,
   };
+  if (s.noir)
+    Object.assign(p, streetPlayer(), {
+      milk: s.streetTaken.length,
+      x: [3.5, -3.5, 0][Object.keys(s.players).length],
+    });
   s.players[id] = p;
   return p;
 }
@@ -86,6 +95,7 @@ function pickup(s, p) {
   MAPS[s.map].loot.forEach((b, j) => {
     if (s.taken.includes(j) || Math.abs(b.y - p.y) > 1.3 || distance(b, p) > 0.88) return;
     s.taken.push(j);
+    if (s.noir && b.type === 'milk') for (const q of Object.values(s.players)) q.milk++;
     emit(s, 'pickup', p.id, `+${value(b.type)} ${b.type}`);
   });
 }
@@ -101,14 +111,14 @@ function overlaps(b, x, z, r) {
 const base = (b) => b.base || 0;
 // The stair surface and the grated crawl space above the patrol use distinct
 // height intervals so a crouched spy and a dog can share the same x/z.
-function floorAt(b, x, z) {
+function floorAt(b, x, z, feet = 0) {
   if (!overlaps(b, x, z, b.type === 'crate' ? R : 0)) return 0;
   switch (b.type) {
     case 'crate':
     case 'walk':
       return b.h;
     case 'vent':
-      return base(b);
+      return feet >= b.h ? b.h : base(b);
     case 'stair':
       return b.h * (0.5 - (z - b.z) / b.d);
     default:
@@ -116,16 +126,17 @@ function floorAt(b, x, z) {
   }
 }
 function canStand(s, p, x, z) {
-  if (z < -54 + R || z > 23 - R || Math.abs(x) > (z > 14 ? 4 : 24) - R) return false;
+  const map = MAPS[s.map];
+  if (z < map.north + R || z > 23 - R || Math.abs(x) > (z > 14 ? 4 : map.halfWidth) - R) return false;
   if (s.phase === 'truck' && z < 14 + R) return false;
   if (Math.abs(z - 14) < R && (Math.abs(x) > 2.8 - R || !s.stolen)) return false;
-  const map = MAPS[s.map];
   if (map.doors.some((o) => !s.open[o.id] && overlaps(o, x, z, R))) return false;
   for (const b of map.solids) {
     if (!overlaps(b, x, z, R)) continue;
     if (b.type === 'walk' || (b.type === 'crate' && p.y >= b.h)) continue;
     if (b.type === 'stair' && floorAt(b, x, z) <= p.y + 0.16) continue;
     if (b.type === 'vent') {
+      if (p.y >= b.h) continue;
       if (p.y < base(b) - 0.4) continue;
       if (p.y <= base(b) + 0.16 && p.crouch && Math.abs(x - b.x) < b.w / 2 - R - 0.1) continue;
     }
@@ -144,7 +155,7 @@ function sampleVent(p, layout) {
 function floor(layout, p) {
   let y = 0;
   for (const b of layout.solids) {
-    const surface = floorAt(b, p.x, p.z);
+    const surface = floorAt(b, p.x, p.z, p.y);
     if (surface <= p.y + 0.15) y = Math.max(y, surface);
   }
   return y;
@@ -160,11 +171,12 @@ function move(s, p, i, dt) {
   p.crouch = i.crouch === true || p.inVent;
   p.fastCrawl = p.inVent && !i.crouch;
   const y = floor(layout, p);
+  if (s.noir && Math.abs(p.y - y) < 0.02) p.airJump = false;
   if (i.jump === true && Math.abs(p.y - y) < 0.02 && !p.crouch && !p.box) {
     const vault = layout.solids.some((b) => b.type === 'crate' && overlaps(b, p.x, p.z, 2.1));
     p.vy = vault && y === 0 ? 9.6 : 6.4;
     emit(s, 'jump', p.id);
-  }
+  } else if (s.noir && i.jump && p.vy !== 0) doJump(p, emit, s);
   if (Number.isFinite(i.yaw)) p.yaw = i.yaw % (2 * Math.PI);
   const a = axis(i.mx),
     b = axis(i.mz),
@@ -183,7 +195,10 @@ function move(s, p, i, dt) {
   p.vy -= 18 * dt;
   const dest = floor(layout, p);
   p.y = Math.max(dest, p.y + p.vy * dt);
-  if (p.y === dest) p.vy = 0;
+  if (p.y === dest) {
+    if (s.noir && p.vy < -3) emit(s, 'land', p.id);
+    p.vy = 0;
+  }
   sampleVent(p, layout);
 }
 function capture(s, p, reason) {
@@ -191,6 +206,7 @@ function capture(s, p, reason) {
   s.detections++;
   Object.assign(p, {
     ...place(s, 12, 9),
+    ...(s.noir ? { hack: 0, scout: 0, linking: false, shadow: false, airJump: false } : {}),
     grace: 0,
     grate: false,
     inVent: false,
@@ -251,11 +267,12 @@ function busted(s, id, reason = 'Captured') {
   emit(s, 'busted', id, 'Busted!');
 }
 function restart(s) {
-  const next = newGame(s.host);
+  const next = newGame(s.host, 0, !!s.noir);
   next.serial = s.serial;
   for (const p of Object.values(s.players)) {
     const q = addPlayer(next, p.id, p.kind);
     q.kind = p.kind;
+    if (s.noir) Object.assign(q, { milk: p.milk, skills: p.skills });
     q.load = p.load.slice();
   }
   Object.assign(s, next, { endReason: null });
@@ -310,16 +327,17 @@ export function worldFor(s) {
         continue;
       fraction = Math.min(fraction, contact(a, b, o, pad));
     }
+    for (const o of s.cuts || []) fraction = Math.min(fraction, contact(a, b, o, pad));
     for (const o of layout.doors)
       if (!s.open[o.id] && o !== skip) fraction = Math.min(fraction, contact(a, b, o, pad));
     return fraction;
   }
-  return { layout, firstHit, emit, capture };
+  return { layout, firstHit, emit, capture, barriers: s.cuts || [] };
 }
 function equip(p, i, phase) {
   if (index(i.slot, 3)) p.slot = i.slot;
   if (phase !== 'truck') return;
-  if (index(i.kind, 3)) p.kind = i.kind;
+  if (index(i.kind, 3) && !p.skills) p.kind = i.kind;
   const kit = i.load;
   if (Array.isArray(kit) && kit.length === 3 && new Set(kit).size === 3 && [...kit].every((k) => index(k, 8)))
     p.load = kit.slice();
@@ -335,6 +353,15 @@ export function step(s, inputs = {}, dt = 1 / 60) {
   }
   const team = Object.values(s.players),
     world = worldFor(s);
+  if (s.noir) {
+    s.districtTime += dt;
+    s.cuts = s.cuts.filter((b) => (b.life -= dt) > 0);
+    world.barriers = s.cuts;
+    for (const p of team) {
+      p.cutCd = Math.max(0, (p.cutCd || 0) - dt);
+      p.linking = !!atLink(s, p) && inputs[p.id]?.hold === true;
+    }
+  }
   if (phase === 'heist') {
     s.time += dt;
     if (s.stolen && s.time >= s.deadline) {
@@ -353,7 +380,41 @@ export function step(s, inputs = {}, dt = 1 / 60) {
       prisoner(s, p, i, dt);
       continue;
     }
+    if (s.noir) {
+      if (Number.isFinite(i.yaw)) p.yaw = i.yaw;
+      if (scout(s, p, i, dt, emit)) {
+        if (p.outside) outsideStep(s, p, {}, dt, world);
+        else if (!p.grace) {
+          const danger = hazard(s, p);
+          if (danger) capture(s, p, danger);
+        }
+        continue;
+      }
+      if (p.outside) {
+        outsideStep(s, p, i, dt, world);
+        if (s.phase === 'won') return;
+        continue;
+      }
+    }
     move(s, p, p.wiring || p.planning ? {} : i, dt);
+    if (s.noir) {
+      p.shadow = inShade(p);
+      if (i.cut) cut(s, p, world);
+      if (s.stolen && p.z >= 14.65) {
+        Object.assign(p, {
+          outside: true,
+          x: 0,
+          z: 68.98,
+          y: 0,
+          vy: 0,
+          exposure: 0,
+          shadow: false,
+          box: false,
+        });
+        emit(s, 'enter', p.id, 'Get to the van');
+        continue;
+      }
+    }
     if (phase === 'truck') continue;
     if (i.fire === true && !p.wiring) fire(s, p, i, world);
     const hit = hazard(s, p);
@@ -363,16 +424,30 @@ export function step(s, inputs = {}, dt = 1 / 60) {
     }
     pickup(s, p);
     rescue(s, p, i, dt);
-    interact(s, p, i);
+    if (s.noir) {
+      if (s.stage === 4 && !s.stolen && !s.boss.dead && bossUse(s, p, i, dt, world)) continue;
+      const a = action(s, p);
+      if (splice(s, p, i, dt, world, a)) continue;
+      interact(
+        s,
+        p,
+        !p.wiring && ['entry', 'security', 'west', 'east', 'wires'].includes(a) ? { ...i, use: true } : i
+      );
+    } else interact(s, p, i);
     if (s.phase === 'won') return;
   }
   if (phase === 'truck') {
     if (plan(s, inputs)) {
       spawnSecurity(s, MAPS[s.map]);
+      if (s.noir) startBoss(s);
       advanceHazards(s);
     }
     return;
   }
-  if (s.phase === 'heist') security(s, team, dt, world);
+  if (s.phase === 'heist') {
+    const interior = team.filter((p) => !p.outside);
+    security(s, interior, dt, world);
+    if (s.noir && interior.length) bossStep(s, interior, dt, world);
+  }
   if (s.phase === 'heist' && team.length > 1 && team.every((p) => p.jailed)) busted(s, s.host);
 }

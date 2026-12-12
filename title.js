@@ -1,42 +1,14 @@
 import { icon } from './icons.js';
 import { rng } from './proceduralTextures.js';
-const letters = {
-  C: 'M75 11C57 -5 22 -6 9 23C-10 62 4 106 40 104Q65 105 76 88L60 66C44 85 25 77 30 48Q36 17 58 34Z',
-  R: 'M2 101L6 5Q74 -13 75 29Q77 51 58 60L78 95L48 105L32 69L31 102ZM32 25L31 46Q48 45 47 33Q47 23 32 25Z',
-  E: 'M4 5L69 1L67 26L32 28L32 41L60 40L59 61L31 62L31 77L68 75L68 101L1 103Z',
-  A: 'M0 99L28 1L63 1L83 101L53 104L51 84L32 85L28 104ZM36 64L49 64L44 31Z',
-  M: 'M1 101L8 4L38 0L53 41L71 3L101 8L101 105L73 102L74 51L55 87L45 86L31 51L28 103Z',
-  S: 'M75 14C58 -6 17 -8 6 21C-8 59 47 60 43 75Q37 87 13 67L0 90C21 112 69 113 74 77C81 39 29 42 36 27Q43 18 61 34Z',
-  P: 'M4 6C30 -1 74 -8 76 31C78 57 60 75 31 73L31 104L0 104ZM33 25L32 49Q49 50 49 35Q49 22 33 25Z',
-  I: 'M4 2L38 0L34 103L0 104Z',
-};
+// A two-ink theatre bill. Cut the second line against a streak of vermilion.
 function logo() {
-  const word = (str, x, y, scale, fill) => {
-    let u = 0;
-    return (
-      `<g transform="translate(${x} ${y}) skewX(-5) scale(${scale})" fill="url(#${fill})">` +
-      [...str]
-        .map((c, i) => {
-          const p = `<path transform="translate(${u} ${[1, -1, 1, -1, 1][i]}) rotate(${[-6, -2, 0, 3, 6][i]} 37 52)" fill-rule="evenodd" d="${letters[c]}"/>`;
-          u += { I: 46, E: 75, A: 88 }[c] || 83;
-          return p;
-        })
-        .join('') +
-      '</g>'
-    );
-  };
-  return `<svg viewBox="0 0 530 318" xmlns="http://www.w3.org/2000/svg" stroke-linejoin="round" stroke-linecap="round">
- <defs><linearGradient id="vanilla" x2="0" y2="1"><stop stop-color="#fffef1"/><stop offset=".6" stop-color="#fff4d2"/><stop offset="1" stop-color="#ffc775"/></linearGradient>
- <linearGradient id="blueberry" x2="0" y2="1"><stop stop-color="#dcffff"/><stop offset=".36" stop-color="#7ae7ff"/><stop offset="1" stop-color="#249deb"/></linearGradient>
- <g id="mark">${word('CREAM', 53, 70, 1.02, 'vanilla')}${word('SPIES', 97, 181, 1.09, 'blueberry')}
- <g transform="translate(53 217) rotate(-23)" fill="#ff9e9e"><path d="M-23 23Q-32 15 -14 0Q0 -17 13 -2Q34 17 22 24Q17 28 1 24Q-17 29 -23 23Z"/>${[-3, -1, 1, 3].map((i) => `<ellipse cx="${i * 9.5}" cy="${Math.abs(i) === 1 ? -22 : -11}" rx="7.7" ry="10.8" transform="rotate(${i * 9} ${i * 9.5} ${Math.abs(i) === 1 ? -22 : -11})"/>`).join('')}</g>
- <path transform="translate(24 -7)" fill="url(#vanilla)" d="M466 219Q481 198 495 197C517 194 510 223 466 219ZM469 232Q501 229 498 245Q491 262 469 232Z"/>
- <path fill="url(#vanilla)" d="M196 76Q184 58 211 47Q205 37 231 27Q248 21 240 6Q278 10 282 37Q302 43 298 55Q322 65 303 78Z"/></g></defs>
- <use href="#mark" stroke="#071323" stroke-width="32" y="10"/><use href="#mark" stroke="#7ed2f9" stroke-width="29"/><use href="#mark" stroke="#06182d" stroke-width="23"/><use href="#mark" stroke="#06182d" stroke-width="11" y="4"/><use href="#mark" stroke="#061728" stroke-width="6"/>
- <g stroke="#fff8de" stroke-width="3.5"><use href="#mark" stroke-width="1.7" stroke="#ffffff94"/></g>
- <path fill="#d68f58" d="M209 49Q265 48 260 27Q277 54 209 49M220 64Q291 58 280 39Q306 67 220 64"/>
- <path fill="#fffadc" d="M141 23Q144 41 156 42Q143 45 141 61Q139 45 126 42Q139 39 141 23M384 29Q386 42 397 43Q386 46 384 58Q381 46 373 43Q382 41 384 29M472 273Q475 286 485 288Q475 290 472 304Q470 291 460 288Q470 286 472 273"/>
- <path fill="#e6ffff" d="M59 261L75 265L28 279ZM43 289L85 272L85 278ZM451 197L514 167L469 198Z"/></svg>`;
+  return `<svg viewBox="0 0 540 330" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Cream Spies: After Hours">
+<g font-family="Consolas,monospace" font-size="14" fill="#ead1a0" letter-spacing="3"><path stroke="#bc9460" d="M52 15h64m308 0h64"/><text x="270" y="20" text-anchor="middle">LANTERN ROW • 02:17</text></g>
+<g transform="translate(32 5) skewX(-8)" font-family="Impact,Arial Black,sans-serif" fill="#f5ebd2" stroke="#0e1218" stroke-width="3" paint-order="stroke">
+<text x="42" y="153" font-size="151" textLength="445" lengthAdjust="spacingAndGlyphs">CREAM</text>
+<path fill="#ad3528" stroke="none" d="M-10 257L537 158 518 199 5 280Z"/>
+<text x="92" y="278" font-size="152" textLength="360" lengthAdjust="spacingAndGlyphs">SPIES</text></g>
+<path stroke="#d5a555" d="M56 310h62m304 0h62"/><text font-family="Georgia,serif" font-weight="bold" font-size="21" x="274" y="318" text-anchor="middle" letter-spacing="8" fill="#dfb56b">AFTER HOURS</text></svg>`;
 }
 export function initTitle() {
   document.querySelector('#logo').innerHTML = logo();

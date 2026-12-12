@@ -19,10 +19,10 @@ const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const decay = (t, dt) => (t <= dt + 1e-8 ? 0 : t - dt);
 
 // The ray comes from the actual cat, not the client camera or a supplied origin.
-function impact(p, i, hit, settle = true) {
+function impact(p, i, { firstHit: hit, layout: { halfWidth = 24, north = -54 } }, settle = true) {
   if (![i.tx, i.ty, i.tz].every(Number.isFinite)) return null;
   const from = { x: p.x, y: p.y + (p.crouch ? 0.7 : 1.28), z: p.z };
-  const goal = { x: clamp(i.tx, -24, 24), y: clamp(i.ty, 0, 7), z: clamp(i.tz, -54, 23) };
+  const goal = { x: clamp(i.tx, -halfWidth, halfWidth), y: clamp(i.ty, 0, 7), z: clamp(i.tz, north, 23) };
   if (goal.z > 14) goal.x = clamp(goal.x, -4, 4);
   let surface = hit(from, goal);
   if (from.z > 14 && Math.abs(goal.x) > 4) {
@@ -39,7 +39,7 @@ function impact(p, i, hit, settle = true) {
     y: from.y + (goal.y - from.y) * t,
     z: from.z + (goal.z - from.z) * t,
   };
-  const wall = Math.abs(point.x) >= (point.z > 14 ? 4 : 24) || point.z <= -54 || point.z >= 23;
+  const wall = Math.abs(point.x) >= (point.z > 14 ? 4 : halfWidth) || point.z <= north || point.z >= 23;
   if (settle && !wall && (surface === 1 || t < surface)) {
     // An aim ray can end in empty space. Settle onto the floor or deck below it.
     point.y *= 1 - hit(point, { ...point, y: 0 });
@@ -96,11 +96,7 @@ export function fire(s, p, i, world) {
   const k = p.load[p.slot];
   if (p.cool[k] > 0 || p.zip) return;
   const target =
-    k === 7
-      ? hookTarget(p, i, world)
-      : k === 4
-        ? { x: p.x, y: p.y, z: p.z }
-        : impact(p, i, world.firstHit, k !== 3);
+    k === 7 ? hookTarget(p, i, world) : k === 4 ? { x: p.x, y: p.y, z: p.z } : impact(p, i, world, k !== 3);
   if (!target) return;
   if (k === 4) p.box = !p.box;
   if (k === 7) {
@@ -159,15 +155,15 @@ function sparkles(s, p, i, target, world) {
   }
 }
 
-function scurry(e, dt, hit) {
+function scurry(e, dt, hit, { halfWidth = 24, north = -54 } = {}) {
   const angle = e.yaw + 0.32 * Math.sin(10 * e.age);
   const next = { x: e.x + Math.sin(angle) * 3.3 * dt, y: e.y, z: e.z - Math.cos(angle) * 3.3 * dt };
-  if (Math.abs(next.x) > 23.8 || next.z < -53.8 || next.z > 13.8 || hit(e, next, 0.16) < 1) {
+  if (Math.abs(next.x) > halfWidth - 0.2 || next.z < north + 0.2 || next.z > 13.8 || hit(e, next, 0.16) < 1) {
     e.yaw += 2.25;
   } else Object.assign(e, next);
 }
 
-export function updateGadgets(s, dt, { firstHit: hit }) {
+export function updateGadgets(s, dt, { firstHit: hit, layout }) {
   for (const p of Object.values(s.players)) {
     for (let k = 0; k < p.cool.length; k++) p.cool[k] = decay(p.cool[k], dt);
   }
@@ -183,7 +179,7 @@ export function updateGadgets(s, dt, { firstHit: hit }) {
       e.z = e.fromZ + (e.to.z - e.fromZ) * t;
       e.y = e.fromY + (e.to.y - e.fromY) * t + 4.8 * t * (1 - t);
     }
-    if (e.kind === 6) scurry(e, dt, hit);
+    if (e.kind === 6) scurry(e, dt, hit, layout);
     if (e.age < e.flight) continue;
     if (e.kind === 2) {
       e.tripped ??= [];

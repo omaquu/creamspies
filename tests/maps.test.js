@@ -1,6 +1,21 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { MAPS, ROUTES } from '../maps.js';
+test('expanded wings are part of every room, with broad shutters and no skips around locked doors', () => {
+  for (const m of MAPS) {
+    assert.ok(m.halfWidth >= 32 && m.north <= -62, 'larger footprint');
+    for (const z of [-5, -20, -38]) {
+      const pieces = [
+        ...m.solids.filter((v) => v.type === 'wall' && v.z === z),
+        ...m.doors.filter((v) => v.z === z),
+      ];
+      for (let x = -m.halfWidth; x <= m.halfWidth; x += 0.1)
+        assert.ok(pieces.some((o) => Math.abs(x - o.x) <= o.w / 2 + 0.001));
+    }
+    assert.ok(m.doors.every((d) => d.w >= 6));
+    assert.ok(m.doors.filter((d) => ['vault', 'entry', 'security'].includes(d.id)).every((d) => d.w >= 8));
+  }
+});
 test('each contract has a unique prize, three playable entry points and sealed objective rooms', () => {
   assert.equal(MAPS.length, 2);
   assert.equal(ROUTES.length, 3);
@@ -32,6 +47,29 @@ test('each contract has a unique prize, three playable entry points and sealed o
           );
         }
     }
+  }
+});
+test('galleries open into the main lanes; ledges, stairs and loot draw players into every wing', () => {
+  for (const m of MAPS) {
+    for (const [front, back] of [
+      [14, -5],
+      [-5, -20],
+      [-20, -38],
+      [-38, -62],
+    ]) {
+      const inWing = (o) => Math.abs(o.x) >= 23 && o.z < front && o.z > back;
+      assert.ok(
+        m.solids.some((o) => o.type === 'stair' && inWing(o)),
+        `stairs ${front}`
+      );
+      assert.ok(m.loot.some((o) => o.y > 0 && inWing(o)));
+    }
+    assert.ok(
+      !m.solids.some((o) => o.type === 'wall' && o.d > 2 && Math.abs(o.x) < 14),
+      'no full-height partitions in the main aisle'
+    );
+    assert.ok(m.solids.filter((o) => o.type === 'walk' && o.w > 8).length >= 4);
+    assert.ok(m.solids.every((o) => o.type !== 'vent' || o.w >= 3.5));
   }
 });
 test('vault west aisle has space to run between tank and column', () => {

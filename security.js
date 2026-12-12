@@ -21,14 +21,20 @@ const face = (a, b) => Math.atan2(b.x - a.x, a.z - b.z);
 const ground = (x, z) => ({ x, y: 0.6, z });
 // A* on visible obstacle corners only when the direct patrol/chase leg is blocked.
 // Keep the next turn in the snapshot; check it against the current shutters each tick.
-function turn(from, to, pad, { layout, firstHit }) {
+function turn(from, to, pad, { layout, firstHit, barriers = [] }) {
+  const { halfWidth = 24, north = -54 } = layout;
   const points = [from, to];
-  for (const o of [...layout.solids, ...layout.doors]) {
+  for (const o of [...layout.solids, ...layout.doors, ...barriers]) {
     if (o.type === 'walk' || o.base > 0.6 || o.type === 'stair') continue;
     for (const sx of [-1, 1])
       for (const sz of [-1, 1]) {
         const n = ground(o.x + sx * (o.w / 2 + pad + 0.055), o.z + sz * (o.d / 2 + pad + 0.055));
-        if (Math.abs(n.x) < 24 - pad && n.z > -54 + pad && n.z < 14 - pad && firstHit(n, n, pad) === 1)
+        if (
+          Math.abs(n.x) < halfWidth - pad &&
+          n.z > north + pad &&
+          n.z < 14 - pad &&
+          firstHit(n, n, pad) === 1
+        )
           points.push(n);
       }
   }
@@ -64,11 +70,12 @@ function turn(from, to, pad, { layout, firstHit }) {
   }
 }
 function waypoint(actor, goal, dt, world) {
+  const { halfWidth = 24, north = -54 } = world.layout;
   const pad = actor.helmet === undefined ? 0.16 : 0.38;
   const from = ground(actor.x, actor.z),
     to = ground(
-      Math.min(24 - pad, Math.max(-24 + pad, goal.x)),
-      Math.min(14 - pad, Math.max(-54 + pad, goal.z))
+      Math.min(halfWidth - pad, Math.max(-halfWidth + pad, goal.x)),
+      Math.min(14 - pad, Math.max(north + pad, goal.z))
     );
   const t = world.firstHit(from, to, pad);
   if (t === 1) {
@@ -112,7 +119,7 @@ function sees(world, a, p, range, angle, y) {
   if (!visible(p)) return false;
   const d = dist(a, p);
   return (
-    d <= range * (p.crouch ? 0.57 : 1) &&
+    d <= range * (p.crouch && p.shadow ? 0.205 : p.crouch ? 0.57 : 1) &&
     (d < 0.04 || Math.cos(face(a, p) - a.yaw) >= Math.cos(angle)) &&
     world.firstHit({ x: a.x, y, z: a.z }, body(p)) === 1
   );
@@ -138,7 +145,9 @@ function footfalls(s, team, dt, world) {
 function noise(s, p) {
   if (!active(p)) return 0;
   const voice = p.voice > 0.12 ? 2 + p.voice * 10 : 0;
+  if (p.hack > 0) return Math.max(voice, 6);
   if (!p.moving || p.vy || p.zip) return voice;
+  if (p.kind === 0 && p.skills & 2) return Math.max(voice, p.crouch ? 0 : 1.35);
   if (s.route === 2 && p.y >= 3.7 && (!p.crouch || p.fastCrawl)) return Math.max(10, voice);
   return Math.max(voice, (p.crouch ? 0.65 : 3) * (s.route === 0 && s.time < 180 ? 2 : 1));
 }
@@ -180,6 +189,13 @@ function alert(s, world, p, text) {
 }
 function guard(s, g, team, seen, dt, world) {
   if (g.stun > 0) return;
+  if (
+    s.noir &&
+    s.cuts.some((o) => Math.abs(o.x - g.x) < o.w / 2 + 0.39 && Math.abs(o.z - g.z) < o.d / 2 + 0.39)
+  ) {
+    g.mode = 'blocked';
+    return;
+  }
   if (g.inspect) {
     const beam = g.inspect;
     if (beam.left <= 3 + 1e-8)
@@ -332,7 +348,10 @@ export function security(s, team, dt, world) {
   for (const g of s.guards) guard(s, g, team, seen, dt, world);
   for (const p of team) {
     if (p.jailed) continue;
-    p.exposure = Math.min(1, Math.max(0, p.exposure + dt * (seen.has(p) ? 0.9 : -0.75)));
+    p.exposure = Math.min(
+      1,
+      Math.max(0, p.exposure + dt * (seen.has(p) ? (s.noir ? 1.15 : 0.9) : s.noir ? -0.53 : -0.75))
+    );
     if (p.exposure >= 1) world.capture(s, p, 'Spotted! Sent to the pound.');
   }
 }

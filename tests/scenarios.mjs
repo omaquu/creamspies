@@ -60,6 +60,13 @@ async function station(id) {
     heistQA.view(0, -0.22);
     heistQA.run(0);
   }, id);
+  if (id === 'entry') {
+    const prompt = await p.locator('#interact').boundingBox();
+    assert.ok(
+      prompt && prompt.y + prompt.height < p.viewportSize().height * 0.48,
+      'interaction prompt must clear the centered character'
+    );
+  }
   await key('e');
   if (id === 'wires') {
     await shot('connect');
@@ -87,9 +94,11 @@ async function start(m, r) {
 try {
   await p.goto(pathToFileURL(resolve('dist/Cream Spies.html')).href + '?qa');
   await p.waitForFunction(() => window.heistQA);
+  await p.click('#edition'); // Classic interior fixture
   await p.click('#solo');
   await p.evaluate(() => heistQA.stop(true));
   await run(1);
+  assert.ok(await p.isHidden('#aim'), 'do not paint the reticle over a centered head in the truck');
   for (const m of [0, 1])
     for (const r of [0, 1, 2]) {
       await start(m, r);

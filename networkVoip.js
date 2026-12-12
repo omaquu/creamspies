@@ -99,7 +99,8 @@ export class Crew {
 
   _open(code, hosting) {
     if (this.peer) this.close();
-    const hostID = `cream-spies-duo-v2-${code}`;
+    // Older builds don't know these floor plans and must not join this crew.
+    const hostID = `cream-spies-after-v4-${code}`;
     const peer = (this.peer = new Peer(hosting ? hostID : `cs-${token(16)}`, this.peerOptions));
     this.isHost = hosting;
     return new Promise((resolve, reject) => {

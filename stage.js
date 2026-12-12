@@ -66,10 +66,10 @@ export function stage(kit) {
     const w = innerWidth,
       h = innerHeight,
       ratio = w / h,
-      small = ratio < 0.75,
+      small = ratio <= 0.75,
       centerX = small ? 0.54 : ratio <= 1.1 ? 0.73 : 0.71,
-      centerY = small ? 0.36 : 0.471;
-    const height = small ? Math.min(0.397, 0.73 * ratio) : Math.min(0.7, 0.555 * ratio);
+      centerY = small ? 0.36 : ratio <= 1.1 ? 0.445 : 0.455;
+    const height = small ? Math.min(0.374, 0.73 * ratio) : Math.min(0.68, 0.536 * ratio);
     camera.position.set(0, 2.31, 5.9);
     camera.lookAt(0, 1.022, 0);
     camera.fov = (2 * Math.atan(1.025 / (6.05 * height)) * 180) / Math.PI;

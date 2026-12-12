@@ -32,6 +32,7 @@ const shot = async (n) => {
 try {
   await p.goto(pathToFileURL(resolve('dist/Cream Spies.html')).href + '?qa');
   await p.waitForFunction(() => window.heistQA);
+  if (!process.env.NOIR) await p.click('#edition');
   await p.click('#solo');
   await p.evaluate(() => heistQA.stop(true));
   await run(1);
@@ -41,7 +42,7 @@ try {
   for (const m of [0, 1])
     for (const r of [0, 1, 2]) {
       if (process.env.ONLY && process.env.ONLY !== `${m}${r}`) continue;
-      const { log, score } = rehearsal(m, r);
+      const { log, score } = rehearsal(m, r, false, !!process.env.NOIR);
       await key(['e'], 1);
       await click(`[data-map="${m}"]`);
       await click(`[data-route="${r}"]`);
@@ -70,7 +71,7 @@ try {
           return [a.jailed, s.phase, a.x, a.z, s.events.at(-1)?.text];
         });
         if (check[0] || check[1] === 'busted') throw Error(JSON.stringify({ m, r, frame, keys, n, check }));
-        if (keys.includes('e')) await shot(`${m}${r}-${frame}`);
+        if (keys.includes('e') || keys.includes('Space')) await shot(`${m}${r}-${frame}`);
         frame++;
       }
       assert.equal(await p.evaluate(() => heistQA.state.phase), 'won');

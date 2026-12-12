@@ -1,4 +1,4 @@
-# Cream Spies · Midnight Contracts
+# Cream Spies · After Hours
 
 A procedural, desktop 3D stealth game for one to three agents. Take a job as Roxie, Agent Tux or Ginger. Vote on the breach, split the crew across the facility and get everyone back to the milk truck before the shutters lock.
 
@@ -20,11 +20,33 @@ npx vite
 
 The static server uses the pinned Three.js and PeerJS CDN import map; the npm route uses local dependencies. Node 22+ is recommended. `npm run build` recreates the portable HTML, including dependency license notices. No models, bitmaps, samples, fonts, or level assets need downloading. The [optional PBR hook](assets/pbr/README.md) accepts height and normal maps exported locally. Without them the game uses generated canvas textures; two 404s during a static-server run are harmless.
 
-## Before you leave the truck
+## After Hours · the default ruleset
 
-1. Choose an agent. For co-op the host shares the four-letter code shown inside the truck. Friends open their own copy and join before departure. Use a private channel for the code.
+**Lantern Row.** Start on the rainy street by the rear doors of the delivery van. Pick up milk and find Vesper, the mint dot west of the truck. Use E near the seller to purchase training. Each bottle credits the whole crew individually; solo milk and purchases persist per agent in this browser when local storage is permitted. Multiplayer progression lasts for the room, including restarts. Cheese is for score. The top-level mode button can instead start the earlier Classic interior game without this chapter, the linked circuits or bosses. The host chooses the ruleset.
+
+| Agent | 3 milk | 5 milk |
+| --- | --- | --- |
+| Roxie | Afterstep: jump again in midair | Velvet soles: quieter movement |
+| Agent Tux | Glasswing: R to pilot a scout for up to 12 seconds, WASD to fly, R to recall. Hide your body first. | Hot splice: halve the hacking time |
+| Ginger | Climbing claws: hold E against exterior facades and ledges | Deadbolt: shutters last 24 seconds instead of 12 |
+
+**Approach.** You need no purchases to finish. Plan by the van, launch, then climb the marked ladder with E. Jump from the roof to the awning and then to the exchange. Wait for the searchlight to pass. Align with the brass high wire and jump onto it; balance is automatic. Move along it and jump again before you run off the end. Cross via the vent stack, then press E at the illuminated skylight. Your vote picks the rooftop connection and the interior landing. Q shows a dotted course. Falling costs you the climb. A full searchlight alert sends you back to the first roof and breaks your ghost bonus.
+
+**Inside.** Crouch on all fours in ink-blue pools of shadow. Darkness reduces detection distance but will not save you at point-blank range. Stand still and hold E to splice a terminal; exposure interrupts it and the signal attracts guards. C places a temporary shutter between you and the closest visible patrol (or ahead if there is none). It blocks sight and sends patrols around it. You can slip through. In co-op a *different* cat must simultaneously hold E at the cyan line near the first gate, and again at Security. In solo both requirements disappear, including after a disconnect.
+
+**The vault.** The Listener hears sustained upright footsteps in its brass circle. In the mansion, wait for the Don to look away and hold E while crouched by each ledger. Freeze low when watched. Move next to him and lift his key during his turn. In the mill, jump as a pressure ring purges, then hold E on landing to close the valve. Repeat on the opposite ring. Once the boss is beaten and all spies have entered the building, take the prize and exit west. Cross the original loading doors to return to the street, then gather at the van and press E. Keep the host tab active. Esc offers separate sound and music settings.
+
+## Inside the two contracts
+
+Both locations now span 64 × 76 metres outside the truck. The camera follows the center of the spy’s back and lifts over nearby crates. In ducts it switches to an eye-level view. Look for an outer staircase in each zone: every one leads to a bonus pickup and an overview of the floor. In the mansion vault, jump between suspended galleries. In the factory, follow the upper deck behind the canister to descend near the west exit.
+
+**Co-op:** share this build with everyone. Its room codes use a separate namespace so that players on the previous floor plans cannot join a mismatched map.
+
+## Planning
+
+1. Choose an agent. For co-op the host shares the four-letter code shown in the lobby. Friends open their own copy and join before departure. Use a private channel for the code.
 2. Use **Tab** to pick exactly three gadgets. Deselect to free a slot. The default loadout is playable on either mission without a grappling claw.
-3. Each player presses **E** near the table. The host chooses a contract. Vote using the pins or route cards, then **Ready up**. Everyone must be ready. A tie goes to the host’s vote. Changing the contract clears all votes.
+3. Each player presses **E** near the van (the table in Classic). The host chooses a contract. Vote using the pins or route cards, then **Ready up**. Everyone must be ready. A tie goes to the host’s vote. Changing the contract clears all votes.
 4. The host presses **Launch**. Follow the gold bearing and use **Q** to check the live plan. Gold marks active goals, green means an open door, coral a closed one. The local radar turns with your camera, the full plan stays north-up.
 
 | Approach | Gain | Cost |

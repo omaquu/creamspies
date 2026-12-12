@@ -41,26 +41,109 @@ export function maps() {
       },
       data
     );
-  const metal = paint(512, 512, (c) => {
-    const g = c.createLinearGradient(0, 0, 512, 0);
+  // Long cold window streaks, warm sconces and a dark reflected floor. The
+  // reflections are painted in cylindrical UV space so they stay comic-crisp.
+  const metal = paint(1024, 512, (c, w, h) => {
+    const g = c.createLinearGradient(0, 0, w, 0);
     for (const [x, v] of [
-      [0, '#677f95'],
-      [0.11, '#93b7c9'],
-      [0.16, '#c7e4f0'],
-      [0.2, '#90adbb'],
-      [0.43, '#577782'],
-      [0.54, '#859fad'],
-      [0.57, '#b9d1db'],
-      [0.65, '#78929c'],
-      [0.81, '#486479'],
-      [1, '#677f95'],
+      [0, '#63707b'],
+      [0.043, '#424d5d'],
+      [0.08, '#7f909d'],
+      [0.115, '#b7c8ca'],
+      [0.12, '#8e9ba8'],
+      [0.16, '#566370'],
+      [0.29, '#374751'],
+      [0.36, '#748592'],
+      [0.398, '#d0c3aa'],
+      [0.404, '#a5a9a7'],
+      [0.43, '#667179'],
+      [0.51, '#84909b'],
+      [0.56, '#424e5b'],
+      [0.61, '#34414e'],
+      [0.68, '#83939a'],
+      [0.718, '#ced4cd'],
+      [0.74, '#b9bdba'],
+      [0.75, '#667882'],
+      [0.827, '#445166'],
+      [0.87, '#576672'],
+      [0.93, '#a8a095'],
+      [0.947, '#ab9e8d'],
+      [1, '#63707b'],
     ])
       g.addColorStop(x, v);
     c.fillStyle = g;
-    c.fillRect(0, 0, 512, 512);
-    for (let i = 0; i < 8000; i++) {
-      c.fillStyle = `rgba(236,251,255,${rand() * 0.13})`;
-      c.fillRect(rand() * 512, rand() * 512, rand() * 104, rand());
+    c.fillRect(0, 0, w, h);
+    const v = c.createLinearGradient(0, 0, 0, h);
+    for (const [x, color] of [
+      [0, '#08101d99'],
+      [0.16, '#0c182933'],
+      [0.23, '#fff5ce18'],
+      [0.34, '#0d162500'],
+      [0.68, '#f8f2d700'],
+      [0.8, '#20243542'],
+      [1, '#050813ac'],
+    ])
+      v.addColorStop(x, color);
+    c.fillStyle = v;
+    c.fillRect(0, 0, w, h);
+    for (let i = 0; i < 7200; i++) {
+      c.fillStyle = i % 2 ? '#e4f2ff19' : '#06152a17';
+      c.fillRect(rand() * w, rand() * h, rand() * 95, rand() * 0.95);
+    }
+    for (let i = 0; i < 190; i++) {
+      const x = rand() * w,
+        y = rand() * h;
+      c.fillStyle = '#fffbde44';
+      c.fillRect(x, y, rand() * 5 + 0.8, 1.3);
+      c.fillStyle = '#38272325';
+      c.fillRect(x, y + 1.3, 1 + rand() * 2, rand() * 13);
+    }
+    for (let x = 0; x < w; x += 256) {
+      c.fillStyle = '#13283861';
+      c.fillRect(x, 88, 2, 338);
+      c.fillStyle = '#f0f3db3a';
+      c.fillRect(x + 2, 88, 2, 338);
+      for (let y = 99; y <= 417; y += 35) {
+        c.fillStyle = '#122031b5';
+        c.beginPath();
+        c.arc(x + 7, y, 2.4, 0, Math.PI * 2);
+        c.fill();
+        c.fillStyle = '#d5e0dcac';
+        c.fillRect(x + 6, y - 2, 2, 1.6);
+      }
+    }
+  });
+  const shutter = paint(1024, 1024, (c, w, h) => {
+    const g = c.createLinearGradient(0, 0, 0, h);
+    ['#141e2e', '#516275', '#365566', '#304c58', '#192e3c'].forEach((col, i) => g.addColorStop(i / 4, col));
+    c.fillStyle = g;
+    c.fillRect(0, 0, w, h);
+    for (let x = 0; x < w; x += 128) {
+      c.fillStyle = '#030d2144';
+      c.fillRect(x, 0, 5, h);
+      c.fillStyle = '#bacfaa23';
+      c.fillRect(x + 5, 0, 2, h);
+    }
+    for (let j = 0; j < 3100; j++) {
+      const x = rand() * w,
+        y = rand() * h;
+      c.fillStyle = j % 3 ? '#0c142214' : '#dda16c20';
+      c.fillRect(x, y, rand() * 3, rand() * 32);
+    }
+    for (let j = 0; j < 2; j++) {
+      const x = j ? w - 70 : 20;
+      c.fillStyle = '#192532';
+      c.fillRect(x, 0, 50, h);
+      for (let y = 0; y < h; y += 94) {
+        c.fillStyle = '#ce8e44';
+        c.beginPath();
+        c.moveTo(x, y);
+        c.lineTo(x + 50, y - 35);
+        c.lineTo(x + 50, y + 9);
+        c.lineTo(x, y + 44);
+        c.closePath();
+        c.fill();
+      }
     }
   });
   const normal = paint(
@@ -74,9 +157,20 @@ export function maps() {
     },
     true
   );
-  const wood = paint(512, 512, (c) => {
-    c.fillStyle = '#bd7440';
+  const wood = paint(1024, 1024, (c) => {
+    c.scale(2, 2);
+    c.fillStyle = '#a76437';
     c.fillRect(0, 0, 512, 512);
+    for (let i = 0; i < 5; i++) {
+      const y = i * 102,
+        g = c.createLinearGradient(0, y, 0, y + 102);
+      g.addColorStop(0, '#65412c');
+      g.addColorStop(0.18, i % 2 ? '#a56235' : '#ba8144');
+      g.addColorStop(0.78, i % 2 ? '#bb8254' : '#c28952');
+      g.addColorStop(1, '#824529');
+      c.fillStyle = g;
+      c.fillRect(0, y, 512, 102);
+    }
     for (let i = 0; i < 300; i++) {
       let y = rand() * 512;
       c.lineWidth = 0.2 + rand() * 2;
@@ -89,8 +183,25 @@ export function maps() {
         );
       c.stroke();
     }
+    for (const [x, y] of [
+      [136, 278],
+      [323, 48],
+      [402, 446],
+    ]) {
+      for (let i = 1; i <= 5; i++) {
+        c.beginPath();
+        c.ellipse(x, y, i * 8, i * 2.7, 0.08, 0, Math.PI * 2);
+        c.strokeStyle = '#5e2e1977';
+        c.lineWidth = 0.85;
+        c.stroke();
+        if (i === 1) {
+          c.fillStyle = '#4b2618';
+          c.fill();
+        }
+      }
+    }
     for (let i = 0; i < 5; i++) {
-      c.fillStyle = '#673e2f';
+      c.fillStyle = '#512e21';
       c.fillRect(0, i * 102, 512, 5);
       c.fillStyle = '#dfa566';
       c.fillRect(0, i * 102 + 5, 512, 3);
@@ -117,7 +228,7 @@ export function maps() {
     c.fillStyle = g;
     c.fillRect(0, 0, 128, 128);
   });
-  return { floor: tile(), depth: tile(true), normal, metal, wood, tabby, halo };
+  return { floor: tile(), depth: tile(true), normal, metal, wood, shutter, tabby, halo };
 }
 // Drop optional AI PBR Creator outputs next to the game. A missing or malformed PNG never replaces the fallback.
 export async function localPBR(apply) {

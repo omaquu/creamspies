@@ -1,7 +1,7 @@
 import * as T from 'three';
 const V = T.Vector3;
-// Sweep an over-shoulder boom through the same solids used by the host. A very
-// short boom switches to first person instead of rendering the inside of a cat.
+// Orbit on the spy's vertical center plane. The pivot rises with boom length so
+// a clear view leaves the reticle above the ears, not in the back of the head.
 export function cameraRig(camera, layout) {
   const eye = new V(),
     offset = new V(),
@@ -43,15 +43,18 @@ export function cameraRig(camera, layout) {
   function wall(x, z, w, d, y = 0, h = 10) {
     bounds.push(new T.Box3(new V(x - w / 2, y, z - d / 2), new V(x + w / 2, h, z + d / 2)));
   }
-  wall(0, -54.3, 50, 1);
+  const { halfWidth = 24, north = -54 } = layout;
+  wall(0, north - 0.3, halfWidth * 2 + 2, 1);
   wall(18, 13.63, 6.65, 0.42, 0, 4.5);
   wall(0, 25.6, 9, 1);
+  wall(0, 14.21, 5.6, 0.48, 4.12, 10);
   wall(0, 19.6, 8, 11.2, 4.23, 5);
   for (let s of [-1, 1]) {
-    wall(24.24 * s, -20, 1, 70);
-    wall(13.4 * s, 14, 21.2, 0.44);
+    wall((halfWidth + 0.24) * s, (14 + north) / 2, 1, 16 - north);
+    wall(((halfWidth + 2.8) / 2) * s, 14, halfWidth - 2.8, 0.44);
     wall(4.32 * s, 19.6, 1, 11.2);
   }
+  for (const d of layout.doors || []) wall(d.x, d.z, d.w + 0.4, d.d + 1, 5.4, d.h);
   const locked = new T.Box3(new V(-3, 0, 13.84), new V(3, 5, 14.23));
   const doors = (layout.doors || []).map((d) => ({
     id: d.id,
@@ -60,11 +63,27 @@ export function cameraRig(camera, layout) {
       new V(d.x + d.w / 2, d.h, d.z + d.d / 2 + 0.24)
     ),
   }));
-  let gates = [];
+  const leaves = [-1, 1].map(
+    (s) => new T.Box3(new V(2.8 * s - 0.21, 0, 11.12), new V(2.8 * s + 0.21, 4.4, 14.12))
+  );
+  let gates = [],
+    extension = 1,
+    lastPhase = '',
+    clearance = 0;
   const sphere = new T.Sphere(new V(), 0.66);
   return {
-    update(p, yaw, pitch, phase, open = {}) {
+    update(p, yaw, pitch, phase, open = {}, dt = 0) {
       gates = doors.filter((d) => !open[d.id]);
+      // Frame the prisoner from inside the cell. An exterior boom puts the
+      // lock and sign directly over the player's face during the timing game.
+      if (p.jailed) {
+        camera.position.set(p.x, 1.58, 7.23);
+        camera.lookAt(p.x, 1.51, p.z);
+        camera.updateMatrixWorld();
+        camera.getWorldDirection(ahead);
+        lastPhase = 'cell';
+        return true;
+      }
       const vent = layout.solids.find(
         (v) =>
           v.type === 'vent' &&
@@ -73,31 +92,42 @@ export function cameraRig(camera, layout) {
           p.y >= (v.base || 0) - 0.12 &&
           p.y < v.h - 0.16
       );
-      const h = vent ? Math.min(0.88, vent.h - 0.45) : p.crouch ? 0.99 : 1.42;
+      const h = vent ? Math.min(0.88, vent.h - 0.45) : p.crouch ? 0.82 : 1.17;
       if (vent) pitch = T.MathUtils.clamp(pitch, -1.47, 0.32);
       eye.set(p.x, p.y + h, p.z);
       camera.rotation.set(pitch, -yaw, 0, 'YXZ');
       camera.getWorldDirection(ahead);
       if (vent) {
+        extension = 0;
+        clearance = 0;
         camera.position.copy(eye);
         camera.updateMatrixWorld();
         return false;
       }
-      offset
-        .set(Math.cos(yaw), 0, Math.sin(yaw))
-        .multiplyScalar(vent ? 0.29 : p.z > 15 ? 1.04 : 0.85)
-        .addScaledVector(ahead, vent ? -2.36 : -3.86);
-      // Keep the shoulder on the inside of the swinging door leaves, not inside a hinge.
-      if (
-        phase !== 'truck' &&
-        Math.abs(p.x) < 2.55 &&
-        Math.abs(p.z - 13) < 6 &&
-        p.z + offset.z > 10.9 &&
-        p.z + offset.z < 15.2
-      ) {
-        offset.x = T.MathUtils.clamp(p.x + offset.x, -2.36, 2.36) - p.x;
+      const truck = phase === 'truck' || p.z > 14;
+      // Avoid zooming into the character when a box is just behind them. Only
+      // low cover qualifies; tall walls and platforms still shorten the boom.
+      let rise = 0;
+      if (!truck && pitch <= 0.05) {
+        ray.set(eye, offset.set(-Math.sin(yaw), 0, Math.cos(yaw)));
+        for (const b of bounds) {
+          if (b.max.y > p.y + 2 || b.max.y < eye.y || !ray.intersectBox(b, hit)) continue;
+          const gap = hit.distanceTo(eye);
+          if (gap < 0.15 || gap > 4.5) continue;
+          const angle = Math.atan2(b.max.y + 0.14 - eye.y, gap);
+          rise = Math.max(rise, Math.min(0.62, angle - 0.1 + pitch));
+        }
       }
-      let length = offset.length();
+      clearance =
+        dt && lastPhase === phase && rise < clearance ? T.MathUtils.damp(clearance, rise, 12, dt) : rise;
+      if (clearance > 0) {
+        camera.rotation.x = Math.max(-1.22, pitch - clearance);
+        camera.getWorldDirection(ahead);
+      }
+      offset.copy(ahead).multiplyScalar(truck ? -4.55 : -6.25);
+      offset.y += truck ? 0.53 : p.crouch ? 0.93 : 1.14;
+      const full = offset.length();
+      let length = full;
       ray.set(eye, offset.normalize());
       function clip(b) {
         if (ray.intersectBox(b, hit) && !b.containsPoint(eye))
@@ -106,11 +136,18 @@ export function cameraRig(camera, layout) {
       for (const b of bounds) clip(b);
       for (const d of gates) clip(d.box);
       if (phase === 'truck') clip(locked);
+      else for (const b of leaves) clip(b);
       if (offset.y < 0) length = Math.min(length, (eye.y - 0.26) / -offset.y);
-      camera.position.copy(eye).addScaledVector(offset, Math.max(0, length));
-
+      if (offset.y > 0) length = Math.min(length, (9.1 - eye.y) / offset.y);
+      // Collapse immediately for cover, ease back out without horizontal drift.
+      const clear = T.MathUtils.clamp(length / full, 0, 1);
+      extension =
+        dt && phase === lastPhase && clear > extension ? T.MathUtils.damp(extension, clear, 10, dt) : clear;
+      lastPhase = phase;
+      length = full * extension;
+      camera.position.copy(eye).addScaledVector(offset, length);
       camera.updateMatrixWorld();
-      return length > 0.96;
+      return length > 1.55;
     },
     aim(guards = []) {
       ray.set(camera.position, ahead);

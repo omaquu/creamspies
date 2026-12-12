@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as T from 'three';
 import { makeKit } from '../celShading.js';
+import { stage } from '../stage.js';
 import { visuals } from '../visuals.js';
 import { Foley } from '../proceduralAudio.js';
 
@@ -59,6 +60,115 @@ function fixture(t) {
   };
 }
 const guard = (x) => ({ x, z: 0, yaw: 0, mode: 'patrol' });
+test('sneak blends without snapping and advances the planted paws by distance travelled', (t) => {
+  const { st, named, api } = fixture(t);
+  const p = st.players.me = { id: 'me', kind: 0, x: 0, y: 0, z: 0, yaw: 0 };
+  const tick = (i) => api.update(st, 'me', 1 / 60, i / 60, null, true, 0);
+  tick(0);
+  const pos = (name) => named(name).getWorldPosition(new T.Vector3());
+  let head = pos('head'), last = pos('paw1');
+  p.crouch = true;
+  for (let i = 1; i <= 30; i++) {
+    tick(i);
+    const next = pos('head');
+    assert.ok(next.distanceTo(head) < 0.18, `head jumped at frame ${i}`);
+    assert.ok(pos('paw1').distanceTo(last) < 0.17, `glove snapped at frame ${i}`);
+    head = next;
+    last = pos('paw1');
+  }
+  assert.ok(head.y < 0.8 && last.y < 0.07);
+  p.moving = true;
+  const slide = [];
+  for (let i = 31; i <= 180; i++) {
+    p.z -= (i < 110 ? 1.53 : 2.26) / 60;
+    tick(i);
+    const next = pos('paw1');
+    if (i > 75 && last.y < 0.0635 && next.y < 0.0635) slide.push(Math.abs(next.z - last.z));
+    last = next;
+  }
+  assert.ok(slide.length > 50 && Math.max(...slide) < 0.002, `${slide.length} contacts; ${Math.max(...slide)} slip`);
+  p.moving = false;
+  p.crouch = false;
+  for (let i = 181; i <= 220; i++) tick(i);
+  assert.ok(pos('head').y > 1.65 && pos('paw1').y > 0.7);
+});
+
+test('takeoff tucks the feet, the apex stays airborne, and landing compresses then recovers', (t) => {
+  const { st, named, frame } = fixture(t);
+  const p = st.players.me = { id: 'me', kind: 1, x: 0, z: 0, y: 0, yaw: 0, vy: 0 };
+  frame();
+  const hip = () => named('pelvis').position.y;
+  const rest = hip();
+  p.vy = 6;
+  for (let i = 1; i <= 12; i++) {
+    p.y = i * (12 - i) / 36;
+    p.vy = 6 - i;
+    frame(i * 0.05);
+    if (i === 6) assert.ok(named('boot1').position.y > 0.14);
+  }
+  p.vy = 0;
+  frame(0.65);
+  assert.ok(hip() < rest - 0.1 && named('boot1').position.y < 0.008);
+  for (let i = 14; i < 28; i++) frame(i * 0.05);
+  assert.ok(Math.abs(hip() - rest) < 0.025);
+});
+
+test('rope steps narrow and counterbalance; climbing reaches alternate; scout and hack work at the wrist', (t) => {
+  const { st, named, frame } = fixture(t);
+  const p = st.players.me = { id: 'me', kind: 1, x: 0, y: 1, z: 0, yaw: 0, rope: true };
+  frame();
+  const pos = (name) => named(name).position;
+  assert.ok(Math.abs(pos('boot1').x) < 0.055 && pos('paw1').x > 0.62);
+  p.rope = false;
+  p.climbing = true;
+  const reaches = [];
+  for (let i = 1; i < 32; i++) {
+    p.y += 0.07;
+    frame(i / 20);
+    if (i > 8) reaches.push(pos('paw1').y - pos('paw-1').y);
+  }
+  assert.ok(Math.min(...reaches) < -0.29 && Math.max(...reaches) > 0.29);
+  p.climbing = false;
+  for (const mode of ['hack', 'scout']) {
+    p[mode] = 0.5;
+    for (let i = 32; i < 44; i++) frame(i / 20);
+    assert.ok(pos('paw1').distanceTo(pos('paw-1')) < 0.32 && pos('paw1').y > 0.98);
+    p[mode] = 0;
+  }
+});
+
+test('wall contact follows the ladder plane even when the camera turns', (t) => {
+  const { st, named, api } = fixture(t);
+  const p = st.players.me = { id: 'me', kind: 2, outside: true, x: 0, y: 1, z: 69.25, yaw: 0, climbing: true, wall: 0 };
+  for (let i = 0; i < 32; i++) {
+    p.y += 0.05;
+    api.update(st, 'me', 1 / 60, i / 60, null, true, i * 0.04);
+    const near = [-1, 1].map((s) => named('paw' + s).getWorldPosition(new T.Vector3()).z);
+    assert.ok(Math.abs(Math.min(...near) - 68.5) < 0.16, `nearest grip ${Math.min(...near)}`);
+  }
+});
+
+test('outside suppresses interior cast, lights, tracks and live effects but not spies', (t) => {
+  const { scene, st, named, frame } = fixture(t);
+  const p = st.players.me = { id: 'me', kind: 0, x: 0, y: 0, z: 0, yaw: 0 };
+  st.guards = [guard(9)];
+  st.rats = [{ ...guard(4), mode: 'snitch' }];
+  st.drones = [{ ...guard(1), y: 6 }];
+  st.tracks = [{ ...guard(3), life: 3 }];
+  st.effects = [{ kind: 3, owner: 'other', id: 8, x: 0, y: 1, z: 0, fromX: 0, fromY: 1, fromZ: 1, age: 0, life: 1 }];
+  for (const owner of ['other','me']) for (const outside of [false, true, false]) {
+    st.effects[0].owner=owner;
+    p.outside = outside;
+    frame();
+    const visible = new Set();
+    scene.traverseVisible((node) => visible.add(node));
+    assert.ok(visible.has(named('Roxie')));
+    for (const name of ['Security', 'snitch', 'drone', 'pawprint', 'dream'])
+      assert.equal(visible.has(named(name)), !outside, name);
+    assert.equal(scene.children.some((n) => n.isSpotLight && n.intensity > 0), !outside);
+  }
+});
+
 test('three shadow slots follow only the nearest awake guards, even when the map empties', (t) => {
   const { scene, st, frame, api } = fixture(t);
   const spots = () => scene.children.filter((n) => n.isSpotLight && n.visible && n.castShadow);
@@ -84,6 +194,63 @@ test('three shadow slots follow only the nearest awake guards, even when the map
     spots().map((l) => l.uuid),
     lights.map((l) => l.uuid)
   );
+});
+
+test('title poses leave space below the boots for the agent picker across aspect ratios', (t) => {
+  const view = { innerWidth: globalThis.innerWidth, innerHeight: globalThis.innerHeight };
+  t.after(() => {
+    for (const [k, v] of Object.entries(view)) {
+      if (v === undefined) delete globalThis[k];
+      else globalThis[k] = v;
+    }
+  });
+  globalThis.innerHeight = 900;
+  globalThis.innerWidth = 1600;
+  const preview = stage(makeKit({ tabby: new T.Texture(), halo: new T.Texture() }));
+  const { camera, scene } = preview;
+  for (const [width, limit] of [
+    [1600, 0.84],
+    [990, 0.78],
+    [675, 0.57],
+    [470, 0.57],
+  ]) {
+    globalThis.innerWidth = width;
+    preview.resize();
+    camera.updateMatrixWorld();
+    for (const [kind, name] of ['Roxie', 'Tux', 'Ginger'].entries()) {
+      preview.update(kind, 1, 1, { x: -1 });
+      const actor = scene.getObjectByName(name);
+      actor.updateMatrixWorld();
+      const pt = new T.Vector3();
+      let bottom = 0;
+      for (const s of [-1, 1])
+        actor.getObjectByName('boot' + s).traverseVisible((n) => {
+          if (!n.isMesh) return;
+          const pos = n.geometry.attributes.position;
+          for (let i = 0; i < pos.count; i++) {
+            pt.fromBufferAttribute(pos, i).applyMatrix4(n.matrixWorld).project(camera);
+            bottom = Math.max(bottom, (1 - pt.y) * 0.5);
+          }
+        });
+      assert.ok(bottom > 0.5 && bottom < limit, `${width}: ${name} soles at ${bottom}`);
+    }
+  }
+});
+
+test('a patrolling guard has a high shoulder line and a bent torch arm throughout the rush', (t) => {
+  const { st, frame, named } = fixture(t);
+  st.guards = [{ ...guard(0), mode: 'rage', moving: true }];
+  const point = (name) => named(name).getWorldPosition(new T.Vector3());
+  for (let i = 0; i < 16; i++) {
+    frame(i / 16);
+    const shoulder = point('shoulder-1'),
+      elbow = point('elbow-1'),
+      paw = point('paw-1');
+    const rise = point('head').y - shoulder.y;
+    assert.ok(rise < 0.5, `head to shoulder: ${rise}`);
+    assert.ok(Math.abs(shoulder.distanceTo(elbow) - 0.35) < 0.03);
+    assert.ok(Math.abs(elbow.distanceTo(paw) - 0.35) < 0.03);
+  }
 });
 
 test('inspection warns before the 3s upward beam, then sleep kills the beam', (t) => {

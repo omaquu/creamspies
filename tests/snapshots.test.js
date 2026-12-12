@@ -2,8 +2,22 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { newGame, addPlayer, step } from '../gameLogic.js';
 import { validSnapshot } from '../snapshots.js';
-const h = 'cream-spies-duo-v2-XXXX',
+const h = 'cream-spies-after-v4-XXXX',
   peer = 'cs-ABCDEFGHIJKLMNOP';
+test('reject invalid district progress, remote patrol gates and non-finite drone state', () => {
+  const s = newGame(h, 0, true);
+  addPlayer(s, peer);
+  assert.ok(validSnapshot(s, peer, h));
+  for (const delta of [
+    { boss: { dead: false, listener: { x: 1, y: 0, z: NaN } } },
+    { districtTime: NaN },
+    { streetTaken: [-1] },
+    { cuts: [{ x: 0, z: 0 }] },
+    { players: { ...s.players, [peer]: { ...s.players[peer], milk: '5' } } },
+    { players: { ...s.players, [peer]: { ...s.players[peer], scout: 3, eyeX: Infinity } } },
+  ])
+    assert.equal(validSnapshot({ ...s, ...delta }, peer, h), false);
+});
 test('guests accept host snapshots including real active patrols and completed loadouts', () => {
   let s = newGame(h);
   addPlayer(s, peer);

@@ -13,6 +13,7 @@ try {
   page.on('pageerror', (e) => errors.push(e.stack));
   await page.goto(pathToFileURL(resolve('dist/Cream Spies.html')).href + '?qa');
   await page.waitForFunction(() => window.heistQA);
+  await page.click('#edition'); // Classic interior fixture
   await page.click('#solo');
   await page.keyboard.press('e');
   await page.click('[data-map="0"]');

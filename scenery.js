@@ -4,286 +4,529 @@ const PI = Math.PI,
   H = PI / 2,
   sides = [-1, 1];
 
-// A continuous mural behind the steel mullions or a framed moonlit portrait.
-function mural(factory) {
-  return paint(768, 512, (c) => {
-    const rand = rng(375);
-    const sky = c.createLinearGradient(0, 0, 0, 512);
-    const colors = factory
-      ? ['#3283b9', '#82dded', '#fff0ad', '#ef8267']
-      : ['#201345', '#6250b1', '#ed7293', '#211949'];
-    colors.forEach((v, i) => sky.addColorStop(i / 3, v));
-    c.fillStyle = sky;
-    c.fillRect(0, 0, 768, 512);
-    const disc = (x, y, r, color) => {
+function oval(c, x, y, w, h, color) {
+  c.beginPath();
+  c.ellipse(x, y, w, h, 0, 0, 2 * PI);
+  c.fillStyle = color;
+  c.fill();
+}
+function band(c, height, ...colors) {
+  return gradient(c.createLinearGradient(0, 0, 0, height), colors);
+}
+
+// The far skyline dissolves into haze; the near layer has warm attic lights,
+// spires, and leaning chimneys. Only the end of the vault gets the moon.
+function skyline(c, r, industrial, moon) {
+  c.fillStyle = industrial
+    ? band(c, 760, '#182635', '#496579', '#9eb6b9', '#baa48b')
+    : band(c, 740, '#131634', '#303c81', '#729ed1', '#ed998a');
+  c.fillRect(0, 0, 768, 896);
+  for (let i = 0; i < 145; i++) oval(c, r() * 768, r() * 520, r() * 2, 1.5, '#fff0d6cf');
+  if (moon) {
+    wash(c, 390, 288, 244, 244, '#fff3cdd9');
+    oval(c, 390, 288, 78, 78, '#fff5cb');
+    for (let j = 0; j < 11; j++) oval(c, 344 + r() * 80, 248 + r() * 82, r() * 12, 9, '#e5c7ac59');
+  }
+  for (let j = 0; j < 22; j++) {
+    const x = r() * 750, y = 230 + r() * 240;
+    oval(c, x, y, r() * 177, r() * 7, '#c6e4ff27');
+  }
+  const layers = industrial ? ['#6b8691', '#46616e', '#284052'] : ['#686897', '#393e74', '#1d2049'];
+  layers.forEach((color, i) => {
+    for (let x = -30; x < 768;) {
+      const w = 28 + r() * 48 + i * 18, y = 428 + i * 93 + r() * 110;
+      c.save();
+      c.translate(x, y);
       c.fillStyle = color;
-      c.beginPath();
-      c.arc(x, y, r, 0, 2 * PI);
-      c.fill();
-    };
-    for (let i = 0; i < 80; i++) disc(rand() * 768, rand() * 300, rand() * 2, '#fffcd7');
-    disc(526, 185, 110, '#ffecac');
-    for (let layer = 0; layer < 3; layer++) {
-      for (let x = 0; x < 768; ) {
-        const w = 18 + rand() * 65,
-          y = 155 + layer * 90 + 180 * rand();
-        c.fillStyle = (factory ? ['#799dae', '#407d9b', '#1c4866'] : ['#744e8a', '#452c65', '#1d1b3c'])[
-          layer
-        ];
-        c.fillRect(x, y, w, 512);
-        if (rand() > 0.5) c.fillRect(x + w / 3, y - 65, 4, 70);
-        for (let u = x + 6; u < x + w - 6; u += 10)
-          for (let v = y + 9; v < 512; v += 17)
-            if (rand() > 0.55) ((c.fillStyle = rand() > 0.5 ? '#ffe9a7' : '#9adeeb'), c.fillRect(u, v, 5, 8));
-        x += w;
+      c.fillRect(0, 0, w + 1, 450);
+      c.fillRect(-3, -4, w + 6, 8);
+      if (industrial) {
+        const stack = r() * 195 + 23;
+        c.fillRect(9, -stack, 14, stack);
+        c.fillRect(7, -stack, 18, 7);
+        oval(c, 16, -stack, 3, 3, '#ff926b');
+        for (let j = 0; j < 8; j++) oval(c, 16 + j * 13, -stack - j * 7, j * 3, j * 2, '#c9d6d719');
+      } else {
+        const roof = 19 + r() * 89;
+        path(c, `M-4 0 L${w * 0.6} ${-roof} L${w + 5} 0Z`, color);
+        c.fillStyle = color;
+        c.fillRect(w * 0.6 - 1, -roof - 23, 2, 30);
+        c.fillRect(5, -42, 9, 43);
+        path(c, `M${w * 0.6} ${-roof} L${w + 5} 0 L${w * 0.75} 0Z`, '#c9ddff21');
       }
-    }
-    if (!factory) {
-      // A silhouetted, crowned tuxedo cat with pince-nez and ermine cape.
-      c.translate(351, 290);
-      c.fillStyle = '#aa274e';
-      c.beginPath();
-      c.ellipse(0, 228, 207, 172, 0, 0, PI * 2);
-      c.fill();
-      for (let i = -6; i <= 6; i++) disc(21 * i, 150 - 1.6 * i * i, 30, '#ffe6c3');
-      c.fillStyle = '#1b1530';
-      c.fill(new Path2D('M-115 0 L-138 -146 L-43 -91 H46 L127 -150 L119 0Z'));
-      disc(0, 0, 119, '#1b1530');
-      for (const s of sides) {
-        disc(s * 53, -9, 24, '#fedb73');
-        disc(s * 53 + 7, -7, 14, '#291737');
-        disc(s * 53 + 14, -17, 5, 'white');
-        disc(s * 23, 40, 26, '#fff0cc');
-        for (let i = -1; i < 2; i++) {
-          c.strokeStyle = '#ffdc96';
-          c.lineWidth = 3;
-          c.beginPath();
-          c.moveTo(s * 40, 44 + i * 8);
-          c.lineTo(s * 165, 49 + i * 26);
-          c.stroke();
+      for (let a = 7; a < w - 9; a += 15)
+        for (let b = 11; b < 770 - y; b += 24) {
+          c.fillStyle = r() < 0.4 ? (r() < 0.8 ? '#ffce80' : '#fef1be') : '#141e422f';
+          c.fillRect(a, b, 6, 12);
         }
-      }
-      disc(0, 24, 10, '#ed9686');
-      c.fillStyle = '#ffc052';
-      c.fill(new Path2D('M-59 -97 L-72 -172 L-30 -143 L0 -197 L30 -143 L72 -172 L59 -97Z'));
-      disc(0, -132, 14, '#c4286a');
+      c.restore();
+      x += w;
     }
   });
 }
 
-// The floor is a single continuous inlay. Paint soft contacts and pools of light
-// into the colour map so the rooms need only one shadow map, even on mobile.
-function paving(layout, factory) {
-  return paint(1536, 2176, (c) => {
-    const r = rng(55);
-    c.scale(32, 32);
-    c.translate(24, 54);
-    c.fillStyle = '#141b36';
-    c.fillRect(-24, -54, 48, 68);
-    for (let z = -54; z < 14; z += 2)
-      for (let x = -24; x < 24; x += 2) {
-        const alt = (x + z) % 4 === 0;
-        c.fillStyle = factory ? (alt ? '#577988' : '#547383') : alt ? '#575079' : '#39355a';
-        c.fillRect(x + 0.012, z + 0.012, 1.976, 1.976);
-        c.strokeStyle = factory ? '#98c4bd66' : '#eec28688';
-        c.lineWidth = 0.024;
-        c.strokeRect(x + 0.06, z + 0.06, 1.88, 1.88);
-        if (!factory) {
-          c.save();
-          c.translate(x, z);
-          c.rotate(PI / 4);
-          c.fillStyle = '#e2b779';
-          c.fillRect(-0.105, -0.105, 0.21, 0.21);
-          c.restore();
-        }
-      }
-    for (let i = 0; i < 75000; i++) {
-      c.fillStyle = i % 2 ? '#ffffff0d' : '#12092c18';
-      c.fillRect(r() * 48 - 24, r() * 68 - 54, r() * 0.18, 0.032);
+// Velvet uses a shared warp-wise weave. Its curved silhouette, compression at
+// the cord and scalloped hem come from the mesh, not a transparent rectangle.
+function velvet() {
+  return paint(768, 1024, (c) => {
+    c.scale(2, 1);
+    const r = rng(288);
+    for (let i = 0; i < 5; i++) {
+      const w = 384 / 5, x = i * w;
+      c.fillStyle = gradient(c.createLinearGradient(x, 0, x + w, 0), [
+        '#042637', '#07667a', '#20abb1', '#128d9c', '#074861', '#062333',
+      ]);
+      c.fillRect(x, 0, w + 1, 1024);
     }
-    function runner(x, a, b, width) {
-      const d = b - a;
-      c.save();
-      c.translate(x, a);
-      if (!factory) {
-        c.fillStyle = '#8f1746';
-        c.fillRect(-width / 2, 0, width, d);
-        c.fillStyle = '#bc2850';
-        c.fillRect(-width / 2 + 0.36, 0, width - 0.72, d);
-      }
-      for (const s of sides) {
+    c.fillStyle = band(c, 1024, '#091230bf', '#1581a320', '#07143922', '#04152ed4', '#18adc11d');
+    c.fillRect(0, 0, 384, 1024);
+    const gold = gradient(c.createLinearGradient(0, 0, 384, 0), [
+      '#a2672e', '#ffe4a0', '#ae6b2f', '#ffcf6a', '#8c4b26', '#ffc569', '#8e4e25',
+    ]);
+    c.fillStyle = gold;
+    for (const [y, h] of [[704, 6], [717, 23], [747, 4], [974, 4], [986, 13], [1011, 6]])
+      c.fillRect(0, y, 384, h);
+    for (let i = 0; i < 395; i += 17) {
+      c.fillStyle = '#5d281a88';
+      c.fillRect(i, 720, 4, 17);
+      c.fillStyle = '#edc06a';
+      c.fillRect(i, 1001, 3, 21);
+    }
+    c.fillStyle = '#efc269';
+    c.fillRect(376, 0, 6, 1024);
+    flecks(c, r, 384, 1024, 9000, 3);
+  });
+}
+function drape(width, height, side) {
+  const cloth = new T.PlaneGeometry(1, 1, 20, 14);
+  const { position, uv } = cloth.attributes;
+  for (let i = 0; i < position.count; i++) {
+    const u = side === 1 ? 1 - uv.getX(i) : uv.getX(i), v = 1 - uv.getY(i);
+    const drop = Math.max(0, (v - 0.71) / 0.29), gather = Math.abs(v - 0.71);
+    const fold = Math.sin(u * PI * 5 + 0.32);
+    const span = 0.065 + 0.43 * gather ** 1.36 + 0.046 * drop;
+    const x = width * (0.445 - u * span - 0.017 * Math.cos(v * 8));
+    const y = height * (0.973 - v * 0.94) + (fold ** 2 * 0.108 + u * 0.21) * drop;
+    position.setXYZ(i, side * x, y, 0.079 + fold ** 2 * (0.014 + 0.14 * gather));
+    uv.setX(i, u);
+  }
+  return cloth;
+}
+
+// Portrait miniature painted in the local coordinates of the gilt oval.
+function portrait(c, type) {
+  const hare = type === 1, owl = type === 2;
+  c.save();
+  c.translate(384, 512);
+  c.scale(1.03, 1.03);
+  const gilt = gradient(c.createLinearGradient(-200, -220, 220, 230), [
+    '#a56736', '#ffe19b', '#a46330', '#fed88a', '#9a582b',
+  ]);
+  oval(c, 0, 8, 201, 252, '#120f1b');
+  oval(c, 0, 0, 198, 246, gilt);
+  oval(c, 0, 0, 187, 235, '#4e251c');
+  oval(c, 0, 0, 180, 229, gilt);
+  oval(c, 0, 0, 172, 221, '#2b1d2c');
+  c.clip();
+  wash(c, -39, -65, 228, 230, ['#559c82', '#bc644e', '#656bb2'][type]);
+  c.rotate(hare ? 0.14 : -0.07);
+  const coat = ['#9a253a', '#254d68', '#633577'][type], ink = '#221728';
+  oval(c, 0, 207, 165, 146, ink);
+  oval(c, 0, 214, 159, 146, coat);
+  for (const s of sides) {
+    c.save();
+    c.scale(s, 1);
+    path(c, 'M12 213 L77 85 L121 111 L75 125 L88 149Z', '#321d38', gilt, 4);
+    c.restore();
+  }
+  for (let i = -5; i <= 5; i++) oval(c, i * 17, 119 - i * i * 1.6, 23, 24, '#ffe6bc');
+  oval(c, 0, 146, 20, 23, gilt);
+  oval(c, 0, 146, 11, 14, '#0f998c');
+  oval(c, -3, 141, 4, 4, '#fffbbc');
+  const fur = ['#382c43', '#d2a981', '#a24f39'][type];
+  if (!owl) for (const s of sides) {
+    c.save();
+    c.scale(s, 1);
+    path(c, hare ? 'M15 -43 Q-6 -204 60 -202 Q101 -197 55 -34Z' : 'M25 -55 L105 -121 L91 8Z', fur, ink, 7);
+    path(c, hare ? 'M27 -52 Q27 -185 58 -182 Q81 -178 46 -54Z' : 'M46 -52 L94 -97 L81 -14Z', '#e28775');
+    c.restore();
+  }
+  oval(c, 0, 6, 104, 96, ink);
+  oval(c, 0, 4, 98, 91, fur);
+  for (const s of sides) {
+    if (owl) oval(c, s * 44, 4, 50, 59, '#f4cf97');
+    else oval(c, s * 24, 51, 35, 29, '#ffedce');
+    const u = s * 43;
+    oval(c, u, 1, owl ? 39 : 28, owl ? 40 : 30, ink);
+    oval(c, u, 0, owl ? 34 : 24, owl ? 35 : 26, owl ? '#ffc03a' : '#a9dbbc');
+    oval(c, u + 6, 2, 14, 23, '#171629');
+    oval(c, u + 11, -9, 6, 7, 'white');
+    if (!owl) for (let j = -1; j <= 1; j++)
+      path(c, `M${48 * s} ${46 + j * 7} L${137 * s} ${44 + j * 23}`, null, '#ffe3b5', 2);
+  }
+  path(c, owl ? 'M-14 30 L0 60 L14 30Z' : 'M-17 32 Q0 24 17 32 Q0 59 -17 32Z', owl ? '#ffaa34' : '#f58c82', ink, 4);
+  if (hare) {
+    path(c, 'M-10 63 H10 V81 H-10Z', '#fff8db', ink, 2);
+    path(c, 'M-79 14 Q-161 78 -92 162', null, gilt, 4);
+    c.beginPath();
+    c.arc(-43, 3, 38, 0, 2 * PI);
+    c.strokeStyle = gilt;
+    c.stroke();
+  } else {
+    path(c, 'M-49 -69 L-71 -143 L-30 -117 L0 -168 L30 -117 L71 -143 L49 -69Z', gilt, ink, 4);
+    oval(c, 0, -110, 11, 16, '#ab3141');
+  }
+  c.restore();
+}
+
+function palaceBay(type, seed) {
+  return paint(768, 896, (c) => {
+    const r = rng(seed);
+    c.fillStyle = band(c, 896, '#17192c', '#334754', '#49625c', '#342537');
+    c.fillRect(0, 0, 768, 896);
+    for (let y = -40; y < 800; y += 84)
+      for (let x = 0; x <= 768; x += 64) {
         c.save();
-        c.scale(s, 1);
-        c.fillStyle = factory ? '#ffbf43' : '#ffce87';
-        for (const u of [0.04, 0.34]) c.fillRect(width / 2 - u, 0, 0.045, d);
-        for (let i = 0; i < d - 0.3; i += factory ? 0.61 : 1) {
-          c.save();
-          c.translate(width / 2 - 0.17, i + 0.25);
-          c.rotate(factory ? 0.45 : PI / 4);
-          c.fillRect(-0.075, -0.075, 0.15, factory ? 0.27 : 0.15);
-          c.restore();
-        }
+        c.translate(x, y);
+        path(c, 'M0 -42 Q2 -19 32 0 Q1 21 0 42 Q-1 21 -32 0 Q-2 -19 0 -42Z', '#0b152424');
+        path(c, 'M0 17 Q-30 -9 -6 0 Q-10 -12 0 -22 Q10 -12 6 0 Q30 -9 0 17Z', '#aec58929');
         c.restore();
+      }
+    c.fillStyle = gradient(c.createLinearGradient(0, 764, 0, 896), ['#261729', '#52313c', '#211827']);
+    c.fillRect(0, 764, 768, 132);
+    for (let i = 0; i < 768; i += 96) {
+      c.lineWidth = 6;
+      c.strokeStyle = '#210f21';
+      c.strokeRect(i + 8, 783, 80, 89);
+      c.strokeStyle = '#c0774a96';
+      c.lineWidth = 2;
+      c.strokeRect(i + 12, 787, 72, 81);
+    }
+    if (type === 'window' || type === 'moon') {
+      c.save();
+      const arch = new Path2D('M135 763 V385 C135 17 633 17 633 385 V763Z');
+      for (const [w, paint] of [[64, '#17172c'], [49, '#94633e'], [39, '#fcd688'], [30, '#302538']]) {
+        c.strokeStyle = paint;
+        c.lineWidth = w;
+        c.stroke(arch);
+      }
+      c.clip(arch);
+      skyline(c, r, false, type === 'moon');
+      c.fillStyle = '#181e35';
+      for (const x of [261, 500]) c.fillRect(x, 0, 9, 778);
+      for (const y of [391, 596]) c.fillRect(0, y, 768, 10);
+      path(c, 'M135 400 Q385 409 505 144 M633 400 Q383 409 261 144', null, '#202439', 9);
+      path(c, 'M60 549 L455 141 H537 L60 682Z M300 776 L644 358 V390 L330 776Z', '#cfeeff17');
+      c.restore();
+    } else if (type !== 'plain') {
+      wash(c, 384, 310, 380, 397, '#ffbc6277');
+      portrait(c, type);
+    }
+    flecks(c, r, 768, 896, 16500, 4);
+  });
+}
+
+function millBay(type, seed) {
+  return paint(768, 896, (c) => {
+    const r = rng(seed);
+    c.fillStyle = band(c, 896, '#232d36', '#565b5a', '#706c61', '#20313a');
+    c.fillRect(0, 0, 768, 896);
+    for (let j = 0; j < 28; j++) {
+      const lower = j >= 20, w = lower ? 64 : 96, y = j * 32;
+      for (let x = -(j % 2) * w / 2; x < 768; x += w) {
+        c.fillStyle = lower ? '#193039' : '#2a303126';
+        c.fillRect(x, y, w, 32);
+        c.fillStyle = lower ? '#4f6866' : '#b5b19e88';
+        c.fillRect(x + 1, y + 1, w - 2, 30);
+        c.fillStyle = lower ? `hsl(186 37% ${29 + r() * 7}%)` : `hsl(47 6% ${47 + r() * 6}%)`;
+        c.fillRect(x + 2, y + 3, w - 3, 29);
+      }
+    }
+    for (let i = 0; i < 390; i++) {
+      const x = r() * 768, y = r() * 896;
+      wash(c, x, y, 5 + r() * 66, 17 + r() * 124, i % 3 ? '#1f233119' : '#fff1aa14');
+      c.fillStyle = '#331d1014';
+      c.fillRect(x, y, 1 + r() * 5, r() * 66);
+    }
+    c.fillStyle = band(c, 896, '#131c2ad8', '#21263135', '#30211600', '#16213320', '#0b152499');
+    c.fillRect(0, 0, 768, 896);
+    if (type === 'glass') {
+      c.fillStyle = '#15232c';
+      c.fillRect(43, 122, 682, 478);
+      c.save();
+      c.beginPath();
+      c.rect(58, 137, 652, 442);
+      c.clip();
+      c.translate(0, -28);
+      c.scale(1, 0.81);
+      skyline(c, r, true, false);
+      c.restore();
+      for (let j = 0; j < 4; j++) for (let i = 0; i < 8; i++) {
+        const x = 58 + i * 81.5, y = 137 + j * 110.5;
+        c.fillStyle = r() > 0.5 ? '#7393a739' : '#c8e3d424';
+        c.fillRect(x, y, 82, 111);
+        c.strokeStyle = '#182834';
+        c.lineWidth = j === 2 ? 8 : 6;
+        c.strokeRect(x, y, 81.5, 110.5);
+      }
+    } else if (type === 'light') {
+      wash(c, 384, 490, 260, 438, '#ffcf819e');
+      wash(c, 384, 486, 133, 188, '#ffeab5af');
+    }
+    for (const s of sides) {
+      c.save();
+      if (s < 0) { c.translate(768, 0); c.scale(-1, 1); }
+      c.fillStyle = gradient(c.createLinearGradient(0, 0, 101, 0), ['#091423b5', '#09142300']);
+      c.fillRect(0, 0, 101, 896);
+      c.fillStyle = '#23323b';
+      c.fillRect(0, 0, 25, 896);
+      c.fillStyle = '#606975';
+      c.fillRect(21, 0, 3, 896);
+      for (let y = 0; y < 896; y += 84) {
+        oval(c, 13, y, 5, 5, '#141e26');
+        oval(c, 13, y - 2, 4, 3, '#6d7575');
       }
       c.restore();
     }
-    runner(0, -51, 14, 4.7);
-    for (const x of [-18, 18]) runner(x, -4, 14, 3.8);
-    const pool = (x, z, r, color) => {
-      const g = c.createRadialGradient(x, z, 0, x, z, r);
-      g.addColorStop(0, color);
-      g.addColorStop(1, '#00000000');
-      c.fillStyle = g;
-      c.fillRect(x - r, z - r, 2 * r, 2 * r);
-    };
-    c.globalCompositeOperation = 'screen';
-    for (const z of [-47, -29, -12, 4])
-      for (const x of [-22, -12, 0, 12, 22]) pool(x, z, 8, factory ? '#83fff954' : '#ffb56760');
-    c.globalCompositeOperation = 'source-over';
+    flecks(c, r, 768, 896, 29500, 5);
+  });
+}
+
+// These passes are in canvas coordinates unless the caller has switched to metres.
+function gradient(g, colors) {
+  colors.forEach((v, i) => g.addColorStop(i / (colors.length - 1), v));
+  return g;
+}
+function wash(c, x, y, w, h, color) {
+  c.save();
+  c.translate(x, y);
+  c.scale(w, h);
+  c.fillStyle = gradient(c.createRadialGradient(0, 0, 0, 0, 0, 1), [color, color.slice(0, 7) + '00']);
+  c.fillRect(-1, -1, 2, 2);
+  c.restore();
+}
+function path(c, d, fill, line, weight = 1) {
+  const p = new Path2D(d);
+  if (fill) {
+    c.fillStyle = fill;
+    c.fill(p);
+  }
+  if (line) {
+    c.lineWidth = weight;
+    c.strokeStyle = line;
+    c.stroke(p);
+  }
+}
+function flecks(c, r, w, h, count, size) {
+  for (let i = 0; i < count; i++) {
+    c.fillStyle = i % 2 ? '#f5edd518' : '#100d1c26';
+    c.fillRect(r() * w, r() * h, r() * size, 1 + r());
+  }
+}
+
+// A repeating ogee in the nap of the wool; the brighter border is a two-tone
+// braid, not a row of gameplay arrows. Factory traffic lines use the same path.
+function runner(c, x, z, end, width, factory) {
+  const radius = width / 2, length = end - z;
+  c.save();
+  c.translate(x, z);
+  c.beginPath();
+  c.rect(-radius, 0, width, length);
+  c.clip();
+  if (!factory) {
+    c.fillStyle = gradient(c.createLinearGradient(-radius, 0, radius, 0), [
+      '#431327', '#73182a', '#911f2d', '#a02a2d', '#881a27', '#701426', '#421125',
+    ]);
+    c.fillRect(-radius, 0, width, length);
+    for (let i = 0; i < length + 2; i += 3.2) {
+      c.save();
+      c.translate(0, i);
+      path(c, 'M0 -1.6 Q.4 -.8 1.15 0 Q.4 .8 0 1.6 Q-.4 .8 -1.15 0 Q-.4 -.8 0 -1.6Z',
+        '#ffb44409', '#e883482a', 0.045);
+      for (let j = 0; j < 4; j++) {
+        c.rotate(H);
+        path(c, 'M0 -.08 Q-.3 -.42 0 -.74 Q.3 -.42 0 -.08Z', '#efac5726');
+      }
+      c.restore();
+    }
+  }
+  for (const s of sides) {
+    c.save();
+    c.scale(s, 1);
+    c.translate(radius, 0);
+    if (factory) {
+      c.fillStyle = '#e0b166bf';
+      c.fillRect(-0.09, 0, 0.09, length);
+      for (let t = 0; t < length; t += 2.4) c.fillRect(-0.25, t, 0.07, 0.9);
+    } else {
+      c.fillStyle = '#5c1623';
+      c.fillRect(-0.71, 0, 0.71, length);
+      c.fillStyle = '#d69446';
+      for (const u of [0.05, 0.18, 0.61, 0.72]) c.fillRect(-u, 0, 0.045, length);
+      c.translate(-0.36, 0);
+      for (let t = 0; t < length; t += 0.95) {
+        path(c, 'M0 0 Q-.38 .475 0 .95 Q.38 .475 0 0Z', '#9c432a', '#ecb961', 0.049);
+        path(c, 'M0 .29 L.088 .47 L0 .65 L-.088 .47Z', '#ffe4a0');
+        c.translate(0, 0.95);
+      }
+    }
+    c.restore();
+  }
+  c.restore();
+}
+
+// One continuous inlay. Contact shadows and lamp pools are baked once, so the
+// number of lights in the renderer doesn't scale with the number of rooms.
+function paving(layout, factory, half, north, lights) {
+  const width = 2 * half, depth = 14 - north;
+  return paint(width * 32, depth * 32, (c, w, h) => {
+    const r = rng(55);
+    c.save();
+    c.scale(32, 32);
+    c.translate(half, -north);
+    c.fillStyle = factory ? '#303940' : '#1a1b29';
+    c.fillRect(-half, north, width, depth);
+    for (let z = north; z < 14; z += 2)
+      for (let x = -half; x < half; x += 2) {
+        const alt = (x + z) % 4 === 0;
+        c.fillStyle = factory ? '#878580' : alt ? '#8a8084' : '#455064';
+        c.fillRect(x + 0.01, z + 0.01, 1.98, 1.98);
+        c.fillStyle = factory ? `hsl(202 8% ${35 + r() * 7}%)`
+          : `hsl(${alt ? 226 : 211} 18% ${(alt ? 39 : 28) + r() * 6}%)`;
+        c.fillRect(x + 0.04, z + 0.04, 1.95, 1.95);
+        if (!factory) {
+          c.strokeStyle = '#dbbd8460';
+          c.lineWidth = 0.032;
+          c.strokeRect(x + 0.14, z + 0.14, 1.72, 1.72);
+        }
+      }
+    if (!factory)
+      for (let z = north; z <= 14; z += 2)
+        for (let x = -half; x <= half; x += 2) {
+          c.save();
+          c.translate(x, z);
+          c.rotate(PI / 4);
+          c.fillStyle = '#222439';
+          c.fillRect(-0.21, -0.21, 0.42, 0.42);
+          c.fillStyle = '#c49151';
+          c.fillRect(-0.105, -0.105, 0.21, 0.21);
+          c.restore();
+        }
+    runner(c, 0, north, 14, 6.3, factory);
+    const entry = layout.doors.find((v) => v.id === 'entry');
+    for (const e of layout.entries.filter((v) => !v.y)) runner(c, e.x, entry.z, 14, 4.7, factory);
+    for (let j = 0; j < 800; j++) {
+      const x = r() * width - half, y = north + r() * depth;
+      wash(c, x, y, r() * 3 + 0.5, 0.1 + r(), j % 3 ? '#130b281c' : '#fff1be16');
+    }
+    for (const [x, z] of lights) {
+      wash(c, x, z, 7.8, 6.4, factory ? '#fec26c68' : '#ffae4b34');
+      wash(c, x, z, 4.1, 3.2, factory ? '#ffe4a953' : '#ffecc72a');
+    }
     for (const o of layout.solids) {
       if (o.z > 14 || o.base || o.type === 'walk') continue;
       c.shadowBlur = 38;
-      c.shadowColor = '#08041e';
+      c.shadowColor = '#100f20';
       c.fillStyle = '#0a081998';
-      c.fillRect(o.x - o.w / 2, o.z - o.d / 2, o.w, o.d);
+      if (o.type === 'vat' || o.type === 'pillar')
+        oval(c, o.x, o.z, o.w * 0.46, o.d * 0.46, '#0a081998');
+      else c.fillRect(o.x - o.w / 2, o.z - o.d / 2, o.w, o.d);
     }
+    c.restore();
+    flecks(c, r, w, h, 92000, 6);
   });
 }
 
 export function architecture(scene, kit, layout, art, materials) {
-  const { group, mesh, box, cyl, hoop, sign, lit, put } = art;
-  const { metal, floor, lead, dark, steel, trim, copper, yellow, blue, lamp } = materials;
+  const { group, mesh, box, cyl, hoop, sign, lit } = art;
+  const { metal, floor, lead, dark, steel, trim, copper, blue, lamp } = materials;
   const f = layout.id === 1,
-    edge = f ? 0xff802d : 0xf9bd57,
-    panel = f ? 0x128489 : 0x493878,
-    base = f ? 0x18465c : 0x4e2039,
-    ink = f ? 0x10283b : 0x211638;
+    edge = f ? 0xc98e44 : 0xe7b259,
+    base = f ? 0x3e5257 : 0x4e2736,
+    ink = f ? 0x172733 : 0x231b31;
   const core = group(scene);
   core.name = f ? 'foundry' : 'palace';
-  const ceiling = 10;
-  floor.map = paving(layout, f);
-  mesh(core, new T.PlaneGeometry(48, 68, 96, 136), floor, 0, -0.002, -20, 0).rotation.x = -H;
-  const painting = new T.MeshBasicMaterial({ map: mural(f) });
-  const wash = new T.MeshBasicMaterial({
-    map: kit.textures.halo,
-    color: f ? 0x48fbff : 0xff9a44,
-    blending: T.AdditiveBlending,
-    transparent: true,
-    opacity: 0.46,
-    depthWrite: false,
-  });
-  const pattern = paint(512, 512, (c) => {
-    const g = c.createLinearGradient(0, 0, 0, 512);
-    g.addColorStop(0, f ? '#123347' : '#1f163d');
-    g.addColorStop(0.46, f ? '#40989b' : '#604188');
-    g.addColorStop(1, f ? '#133e52' : '#311950');
-    c.fillStyle = g;
-    c.fillRect(0, 0, 512, 512);
-    c.strokeStyle = f ? '#b9eeea45' : '#fbc27644';
-    c.lineWidth = 2;
-    for (let x = 0; x <= 512; x += 64) {
-      if (f) {
-        c.fillStyle = '#152f4755';
-        c.fillRect(x, 0, 5, 512);
-        c.fillRect(x + 6, 0, 2, 512);
-        continue;
+  const ceiling = 15;
+  const { halfWidth: half = 32, north = -62 } = layout;
+  const width = 2 * half, depth = 14 - north, mid = north + depth / 2;
+  const divides = [north, ...new Set(layout.doors.map((o) => o.z)), 14].sort((a, b) => a - b);
+  const lights = divides.slice(1).flatMap((z, i) =>
+    [-0.75, -0.375, 0, 0.375, 0.75].map((u) => [u * half, (z + divides[i]) / 2])
+  );
+  floor.map = paving(layout, f, half, north, lights);
+  kit.textures.depth.repeat.set(width / 8, depth / 8);
+  mesh(core, new T.PlaneGeometry(width, depth, width * 2, depth * 2), floor, 0, -0.002, mid, 0).rotation.x = -H;
+  // Reuse a handful of opaque canvases across all the bays. The paintings
+  // carry their own light, so both faces read in the shadow of a divider.
+  const finishes = new Map();
+  function finish(type) {
+    if (!finishes.has(type)) {
+      const map = (f ? millBay : palaceBay)(type, 307 + finishes.size);
+      finishes.set(type, new T.MeshBasicMaterial({ map }));
+    }
+    return finishes.get(type);
+  }
+  const cloth = f ? null : new T.MeshBasicMaterial({ map: velvet() });
+  let panelIndex = 0, painting = 0;
+  function panelWall(x, z, angle, w, height, exterior) {
+    const face = group(core, x, 0, z);
+    face.rotation.y = angle;
+    const northEnd = z === north && !angle;
+    const n = Math.max(1, Math.round(w / (exterior ? 10 : 8.6)));
+    const span = w / n;
+    for (let i = 0; i < n; i++) {
+      const g = group(face, (i + 0.5) * span - w / 2, 0, 0);
+      const id = panelIndex++;
+      const loading = angle === PI && z === 14 && Math.abs(x - g.position.x - layout.entries[1].x) < span / 2 + 3.25;
+      const slim = span < 5 || height < 6 || loading;
+      let type = 'plain';
+      if (!slim) {
+        if (f) type = exterior || (id % 3 === 1 && span > 8) ? 'glass' : id % 3 ? 'light' : 'plain';
+        else if (northEnd && i === Math.floor(n / 2)) type = 'moon';
+        else type = exterior || (id % 3 === 0 && span > 7) ? 'window' : painting++ % 3;
       }
-      for (let y = 0; y < 512; y += 128) {
-        c.beginPath();
-        c.moveTo(x, y);
-        c.lineTo(x + 31, y + 64);
-        c.lineTo(x, y + 128);
-        c.lineTo(x - 31, y + 64);
-        c.closePath();
-        c.stroke();
-        c.fillStyle = '#f9c47877';
-        c.fillRect(x - 2, y + 58, 4, 12);
+      const bay = new T.PlaneGeometry(span, height);
+      if (id % 2) {
+        const { uv } = bay.attributes;
+        for (let j = 0; j < uv.count; j++) uv.setX(j, 1 - uv.getX(j));
+      }
+      mesh(g, bay, finish(type), 0, height / 2, 0.012, 0);
+      if (!f && !slim) {
+        for (const s of sides) {
+          mesh(g, drape(span, height, s), cloth, 0, 0, 0, 0);
+          const u = s * span * 0.385, y = height * 0.30;
+          cyl(g, edge, u, y - 0.22, 0.126, 0.022, 0.47, 0, 6);
+          mesh(g, new T.CylinderGeometry(0.041, 0.115, 0.32, 8), edge, u, y - 0.59, 0.126, 0);
+          mesh(g, new T.OctahedronGeometry(0.106), edge, u, y - 0.39, 0.126, 0);
+        }
+      }
+      if (type === 'light') {
+        const y = height * 0.51;
+        box(g, dark, 0, y, 0.081, 1.03, 0.36, 0.126, 0);
+        box(g, lamp, 0, y, 0.16, 0.83, 0.22, 0.084, 0);
+        for (const u of [-0.31, 0, 0.31]) box(g, lead, u, y, 0.21, 0.032, 0.24, 0.025, 0);
+      }
+      if (type === 'glass') box(g, lead, 0, height * 0.339, 0.069, span * 0.926, 0.16, 0.21, 0);
+    }
+    const skirt = height * (f ? 0.285 : 0.147);
+    box(face, ink, 0, 0.11, 0.045, w, 0.22, 0.083, 0);
+    box(face, ink, 0, skirt, 0.03, w, 0.19, 0.066, 0);
+    box(face, f ? steel : edge, 0, skirt + 0.035, 0.065, w, 0.066, 0.024, 0);
+    box(face, ink, 0, height - 0.17, 0.094, w, 0.34, 0.19, 0);
+    box(face, f ? lead : edge, 0, height - 0.31, 0.188, w, 0.06, 0.045, 0);
+    if (f && w > 5 && height > 6) {
+      for (const j of [0, 1]) {
+        const y = height - 0.77 - 0.33 * j;
+        cyl(face, j ? lead : metal, 0, y, 0.136, j ? 0.067 : 0.12, w, 0, 10).rotation.z = H;
+        for (let i = 0; i < n; i++)
+          cyl(face, dark, (i + 0.08) * span - w / 2, y, 0.136, j ? 0.091 : 0.15, 0.105, 0, 10).rotation.z = H;
       }
     }
-  });
-  const silk = kit.toon(0xffffff, { map: pattern });
+  }
   function arch(g, x, y, w, h, t, color, z) {
     const curve = new T.EllipseCurve(x, y, w / 2, h, 0, PI);
     const path = new T.CatmullRomCurve3(curve.getPoints(20).map((a) => new T.Vector3(a.x, a.y, z)));
     mesh(g, new T.TubeGeometry(path, 24, t, 6), color, 0, 0, 0, 0);
-  }
-  function panelWall(x, z, angle, w, height, exterior) {
-    const face = group(core, x, 0, z);
-    face.rotation.y = angle;
-    const n = Math.max(1, Math.round(w / 6));
-    const width = w / n;
-    for (let i = 0; i < n; i++) {
-      const g = group(face, (i + 0.5) * width - w / 2, 0, 0);
-      const a = width / 2;
-      box(g, silk, 0, height / 2, -0.024, width, height, 0.06, 0);
-      const skirt = Math.min(height, 1.45);
-      box(g, base, 0, skirt / 2, 0.016, width, skirt, 0.052, 0);
-      for (const [y, h, color] of [
-        [0.14, 0.28, ink],
-        [skirt - 0.08, 0.09, edge],
-        [skirt, 0.04, ink],
-        [height - 0.18, 0.28, ink],
-        [height - 0.39, 0.055, edge],
-      ])
-        box(g, color, 0, y, 0.057, width, h, 0.064, 0);
-      if (height < 3 || width < 1.6) continue;
-      for (const s of sides) {
-        box(g, ink, s * (a - 0.13), height / 2, 0.048, 0.25, height, 0.15, 0);
-        box(g, edge, s * (a - 0.17), height / 2, 0.132, 0.047, height, 0.04, 0);
-      }
-      if (f) {
-        for (let j = 0; j < 2; j++) {
-          const y = 1.84 + 0.24 * j;
-          cyl(g, j ? steel : copper, 0, y, 0.112, 0.096, width, 0, 10).rotation.z = H;
-          for (const s of sides) cyl(g, ink, s * (a - 0.38), y, 0.112, 0.13, 0.09, 0, 10).rotation.z = H;
-        }
-        if (height > 4) {
-          const h = height - 3.8;
-          box(g, ink, 0, 3.05 + h / 2, 0.04, width - 0.59, h + 0.25, 0.13, 0);
-          if (exterior) mesh(g, new T.PlaneGeometry(width - 0.83, h), painting, 0, 3.05 + h / 2, 0.113, 0);
-          else box(g, base, 0, 3.05 + h / 2, 0.11, width - 0.83, h, 0.045, 0);
-          for (let j = 1; j < 5; j++)
-            box(g, ink, (j / 5 - 0.5) * (width - 0.83), 3.05 + h / 2, 0.14, 0.064, h, 0.06, 0);
-          for (const y of [3.05, 3.05 + h * 0.54, height - 0.75])
-            box(g, lead, 0, y, 0.14, width - 0.59, 0.09, 0.08, 0);
-          if (!exterior)
-            for (const s of sides)
-              box(
-                g,
-                edge,
-                s * (a * 0.42),
-                3.05 + h / 2,
-                0.164,
-                0.15,
-                Math.hypot(width * 0.42, h * 0.87),
-                0.07,
-                0
-              ).rotation.z = s * Math.atan2(width * 0.42, h * 0.87);
-        }
-        box(g, blue, 0, 2.64, 0.136, width * 0.53, 0.095, 0.105, 0);
-      } else {
-        const k = Math.min(height - 1.3, 4.9);
-        if (height >= 5) {
-          arch(g, 0, k, width - 0.48, Math.min(3.2, height - k - 0.54), 0.11, ink, 0.096);
-          arch(g, 0, k, width - 0.48, Math.min(3.2, height - k - 0.54), 0.045, edge, 0.205);
-          if (i % 2 === 0 && width > 3) {
-            box(g, edge, 0, 3.46, 0.067, 3.03, 2.31, 0.102, 0);
-            box(g, ink, 0, 3.46, 0.13, 2.86, 2.14, 0.03, 0);
-            mesh(g, new T.PlaneGeometry(2.7, 1.99), painting, 0, 3.46, 0.153, 0);
-          } else
-            for (let j = -4; j <= 4; j++) {
-              box(g, edge, j * 0.24, 3.95, 0.067, 0.039, 3.8 - 0.51 * Math.abs(j), 0.07, 0).rotation.z =
-                -j * 0.075;
-            }
-        }
-        for (const s of sides) {
-          const u = s * (a - 0.44);
-          box(g, edge, u, 2.8, 0.14, 0.21, 1.46, 0.1, 0);
-          cyl(g, lamp, u, 2.97, 0.22, 0.123, 0.87, 0, 8);
-          mesh(g, new T.PlaneGeometry(2.6, 3.9), wash, u, 2.96, 0.28, 0);
-        }
-      }
-    }
   }
   function wall({ x, z, w, d, h }, exterior = false) {
     box(core, ink, x, h / 2, z, w, h, d, 0);
@@ -300,74 +543,105 @@ export function architecture(scene, kit, layout, art, materials) {
       );
     }
   }
-  wall({ x: 0, z: -54.25, w: 48, h: 10, d: 0.5 }, true);
+  wall({ x: 0, z: north - 0.25, w: width, h: ceiling, d: 0.5 }, true);
   for (const s of sides) {
-    box(core, ink, 24.25 * s, 5, -20, 0.5, 10, 68, 0);
-    panelWall(s * 24, -20, -s * H, 68, 10, true);
-    box(core, ink, 13.4 * s, 5, 14.25, 21.2, 10, 0.5, 0);
-    panelWall(13.4 * s, 14, PI, 21.2, 10, true);
+    box(core, ink, (half + 0.25) * s, ceiling / 2, mid, 0.5, ceiling, depth, 0);
+    panelWall(s * half, mid, -s * H, depth, ceiling, true);
+    const wing = half - 2.8, x = s * (2.8 + wing / 2);
+    box(core, ink, x, ceiling / 2, 14.25, wing, ceiling, 0.5, 0);
+    panelWall(x, 14, PI, wing, ceiling, true);
   }
-  box(core, ink, 0, 7.2, 14.21, 5.6, 5.6, 0.42, 0);
-  box(core, ink, 0, 10.15, -20, 48, 0.3, 68, 0);
-  sign(core, 'MILK TRUCK', 0, 4.63, 13.94, 4, 0.72, '#95ffed', '#133752').rotation.y = PI;
-  for (const z of [-49, -42, -34, -25, -16, -9, -1, 8]) {
-    box(core, base, 0, 9.65, z, 48, 0.52, 0.46, 0);
-    box(core, edge, 0, 9.36, z, 48, 0.056, 0.41, 0);
-    if (f) {
-      box(core, lead, 0, 8.14, z, 48, 0.24, 0.28, 0);
-      for (let j = 0; j < 32; j++)
-        box(core, steel, -23.25 + 1.5 * j, 8.8, z, 0.105, 1.98, 0.125, 0).rotation.z =
-          (j % 2 ? 1 : -1) * 0.84;
-      for (let x = -20; x < 23; x += 8) {
-        box(core, ink, x, 7.9, z, 4.2, 0.26, 0.88, 0);
-        box(core, lit(0xe4fdff, 2.2), x, 7.75, z, 3.97, 0.08, 0.68, 0);
+  box(core, ink, 0, (ceiling + 4.4) / 2, 14.21, 5.6, ceiling - 4.4, 0.42, 0);
+  sign(core, 'MILK TRUCK', 0, 4.8, 13.94, 4, 0.72, '#ffe29a', '#17313b').rotation.y = PI;
+
+  // One high nave, with a folded north-light roof at the mill. The roof
+  // returns meet the backing walls; no holes at the ends of the sawteeth.
+  const bays = Math.ceil(depth / 10), pitch = depth / bays, rise = f ? 3.4 : 0;
+  const roofY = (z) => ceiling + rise * (((z - north) % pitch) / pitch);
+  if (f) {
+    const panes = paint(768, 384, (c) => {
+      const rand = rng(808);
+      c.fillStyle = band(c, 384, '#2e4250', '#7896ac', '#b5c5c6', '#51697a');
+      c.fillRect(0, 0, 768, 384);
+      for (let x = 0; x < 768; x += 96) for (let y = 0; y < 384; y += 128) {
+        c.strokeStyle = '#182431';
+        c.lineWidth = 9;
+        c.strokeRect(x, y, 96, 128);
+        c.fillStyle = rand() > 0.6 ? '#17293838' : '#f1f3de18';
+        c.fillRect(x, y, 96, 128);
       }
-    } else
-      for (const x of [-16, 0, 16]) {
-        arch(core, x, 5.96, 16, 3.21, 0.26, base, z);
-        for (const q of sides) arch(core, x, 5.96, 16, 3.21, 0.068, edge, z + q * 0.244);
+      flecks(c, rand, 768, 384, 8000, 4);
+    });
+    panes.repeat.x = Math.round(width / 8);
+    const glass = new T.MeshBasicMaterial({ map: panes });
+    for (const q of sides)
+      box(core, ink, q * (half + 0.19), ceiling + rise / 2, mid, 0.38, rise, depth, 0);
+    for (let i = 0; i < bays; i++) {
+      const z = north + pitch * (i + 1);
+      const slope = new T.PlaneGeometry(width, Math.hypot(pitch, rise));
+      mesh(core, slope, 0x36434b, 0, ceiling + rise / 2, z - pitch / 2, 0).rotation.x = H - Math.atan2(rise, pitch);
+      mesh(core, new T.PlaneGeometry(width, rise), glass, 0, ceiling + rise / 2, z, 0).rotation.y = PI;
+      box(core, lead, 0, ceiling - 0.18, z, width, 0.43, 0.46, 0);
+      box(core, ink, 0, ceiling - 1.96, z, width, 0.27, 0.35, 0);
+      const step = width / 28;
+      for (let j = 0; j < 28; j++)
+        box(core, 0x485561, -half + step * (j + 0.5), ceiling - 1.1, z, 0.16, Math.hypot(step, 1.78), 0.18, 0)
+          .rotation.z = (j % 2 ? 1 : -1) * Math.atan2(step, 1.78);
+    }
+    for (const q of sides) for (const u of [0.2, 0.63, 0.9]) {
+      const x = half * q * u, y = ceiling - 2.56;
+      cyl(core, metal, x, y, mid, 0.37, depth, 0, 16).rotation.x = H;
+      cyl(core, 0x675044, x + q * 0.64, y, mid, 0.15, depth, 0, 12).rotation.x = H;
+      for (let i = 0; i < bays; i++) {
+        const z = north + pitch * i;
+        cyl(core, dark, x, y, z + 0.3, 0.435, 0.18, 0, 16).rotation.x = H;
+        box(core, steel, x, y + 0.43, z + 0.17, 0.12, 0.51, 0.095, 0);
       }
+    }
+  } else {
+    box(core, ink, 0, ceiling + 0.15, mid, width, 0.3, depth, 0);
+    for (let i = 0; i < bays; i++) {
+      const z = north + pitch * (i + 0.5);
+      box(core, base, 0, ceiling - 0.29, z, width, 0.59, 0.48, 0);
+      arch(core, 0, ceiling - 4.1, width, 3.58, 0.36, base, z);
+      for (const q of sides)
+        arch(core, 0, ceiling - 4.1, width, 3.58, 0.062, edge, z + q * 0.33);
+    }
+    for (const { type, x, h, z } of layout.solids) {
+      if (type !== 'pillar' || h >= ceiling) continue;
+      cyl(core, base, x, (ceiling + h) / 2, z, 0.47, ceiling - h, 0, 12);
+      cyl(core, edge, x, h + 0.11, z, 0.65, 0.21, 0, 12);
+      cyl(core, base, x, ceiling - 0.63, z, 0.76, 1.24, 0, 12);
+    }
   }
-  for (const x of [-20, -12, -4, 4, 12, 20]) {
-    box(core, base, x, 9.73, -20, 0.36, 0.48, 68, 0);
-    if (f)
-      for (const s of sides) {
-        const u = x + s * 0.32;
-        cyl(core, s < 0 ? edge : metal, u, 8.64, -20, 0.245, 68, 0, 14).rotation.x = H;
-        for (let z = -52; z < 14; z += 4) cyl(core, ink, u, 8.64, z, 0.294, 0.13, 0, 12).rotation.x = H;
+  for (const [x, z] of lights) {
+    const g = group(core, x, ceiling - 3.4, z);
+    const suspension = roofY(z) - g.position.y;
+    cyl(g, f ? dark : edge, 0, suspension / 2, 0, 0.045, suspension + 0.1, 0, 8);
+    if (f || x) {
+      mesh(g, new T.CylinderGeometry(0.19, 0.76, 0.49, 16), f ? lead : base, 0, 0.21, 0, 0);
+      cyl(g, f ? steel : edge, 0, -0.035, 0, 0.79, 0.094, 0, 16);
+      cyl(g, lamp, 0, -0.096, 0, 0.69, 0.062, 0, 16);
+    } else {
+      hoop(g, edge, 0, 0, 0, 1.64, 0.093).rotation.x = H;
+      for (let j = 0; j < 12; j++) {
+        const arm = group(g);
+        arm.rotation.y = j * PI / 6;
+        if (j % 2 === 0) box(arm, edge, 0, 1.01, 0.82, 0.043, 2.60, 0.045, 0).rotation.x = -0.68;
+        cyl(arm, edge, 0, 0.16, 1.64, 0.083, 0.35, 0, 8);
+        cyl(arm, lamp, 0, 0.56, 1.64, 0.094, 0.47, 0, 8);
+        mesh(arm, new T.OctahedronGeometry(0.16), j % 2 ? lamp : edge, 0, -0.32, 1.64, 0).scale.y = 1.87;
       }
+      mesh(g, new T.OctahedronGeometry(0.52), lamp, 0, 0, 0, 0).scale.y = 1.57;
+    }
   }
-  if (!f)
-    for (const z of [1, -13, -28, -46])
-      for (const x of [-13, 0, 13]) {
-        const g = group(core, x, 6.52, z);
-        cyl(g, edge, 0, 1.48, 0, 0.068, 3.1, 0, 10);
-        for (let layer = 0; layer < 2; layer++) {
-          const r = layer ? 1.31 : 0.68,
-            y = layer ? 0.32 : -0.32;
-          cyl(g, edge, 0, y, 0, r, 0.12, 0, 24);
-          cyl(g, lamp, 0, y - 0.09, 0, r * 0.95, 0.086, 0, 24);
-          for (let j = 0; j < 14; j++) {
-            const a = (j * PI) / 7,
-              u = Math.sin(a) * r,
-              v = Math.cos(a) * r;
-            cyl(g, edge, u, y + 0.14, v, 0.069, 0.48, 0, 6);
-            cyl(g, lamp, u, y + 0.47, v, 0.075, 0.29, 0, 6);
-            mesh(g, new T.OctahedronGeometry(0.106), j % 2 ? lamp : edge, u, y - 0.27, v, 0).scale.y = 2.14;
-            if (layer) {
-              const arm = group(g);
-              arm.rotation.y = a;
-              box(arm, edge, 0, y + 0.87, 0.65, 0.045, 2.18, 0.047, 0).rotation.x = -0.64;
-            }
-          }
-        }
-      }
   const routeMat = f ? '#12364b' : '#291937';
   for (const [i, name] of ['sewer', 'garage', 'roof'].entries()) {
     const { x, z, y } = layout.entries[i];
-    const marker = group(scene, x, y, z);
-    marker.name = name;
-    const tag = sign(marker, name.toUpperCase(), 0, 0.027, 0, 2.5, 0.69, '#ffdc89', routeMat);
+    // Keep the labels addressable; batch the static grilles and chevrons.
+    const marker = group(core, x, y, z);
+    const tag = sign(scene, name.toUpperCase(), x, y + 0.038, z, 2.5, 0.69, '#ffdc89', routeMat);
+    tag.name = name;
     tag.rotation.x = -H;
     for (const s of sides)
       for (let k = 0; k < 2; k++)
@@ -380,17 +654,15 @@ export function architecture(scene, kit, layout, art, materials) {
         box(marker, steel, 0, 0.017, k * 0.18, 2 * Math.sqrt(1.95 - (k * 0.18) ** 2), 0.014, 0.06, 0);
     }
     if (i === 1) {
-      const door = group(core, x, 0, 13.61);
+      const door = group(core, x, 0, 13.85);
       door.rotation.y = PI;
       box(door, lead, 0, 2.18, 0, 6.5, 4.36, 0.1, 0);
       for (let k = 0; k < 14; k++) box(door, steel, 0, 0.17 + k * 0.3, 0.067, 6, 0.25, 0.07, 0);
       sign(door, 'GARAGE', 0, 3.3, 0.12, 3, 0.78, '#ffc549', routeMat);
     }
     if (i === 2) {
-      for (const s of sides)
-        for (const q of sides) cyl(core, trim, x + s * 1.17, (y + 10) / 2, z + q * 0.79, 0.036, 10 - y, 0, 8);
-      box(core, dark, x, 9.83, z, 3.4, 0.28, 3.4, 0);
-      for (const s of sides) box(core, blue, x + s * 1.42, 9.64, z, 0.04, 0.095, 3, 0);
+      box(core, dark, x, ceiling - 0.19, z, 3.4, 0.34, 3.4, 0);
+      for (const s of sides) box(core, trim, x + s * 1.42, ceiling - 0.4, z, 0.04, 0.095, 3, 0);
     }
   }
   for (const o of layout.solids) {
@@ -422,11 +694,12 @@ export function architecture(scene, kit, layout, art, materials) {
       box(core, lead, x, h - 0.11, z, w, 0.22, d, 0.01);
       for (const s of sides) {
         const u = x + s * (w / 2 - 0.1);
-        box(core, edge, u, h - 0.077, z, 0.22, 0.155, d, 0);
+        box(core, edge, u, h - 0.077, z, 0.22, 0.168, d, 0);
         cyl(core, copper, u, h + 2.55, z, 0.13, d, 0, 12).rotation.x = H;
         for (const q of sides) {
-          cyl(core, trim, u, (h + 12.55) / 2, z + q * d * 0.42, 0.042, 10 - h - 2.55, 0, 8);
-          cyl(core, ink, u, h + 2.55, z + q * d * 0.42, 0.165, 0.15, 0, 10).rotation.x = H;
+          const anchor = z + q * d * 0.42, top = roofY(anchor), length = top - h - 2.55;
+          cyl(core, trim, u, top - length / 2, anchor, 0.042, length, 0, 8);
+          cyl(core, ink, u, h + 2.55, anchor, 0.165, 0.15, 0, 10).rotation.x = H;
         }
       }
       for (let k = 0.14; k < d; k += 0.57)

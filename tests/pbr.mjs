@@ -22,6 +22,7 @@ try {
     });
   await p.goto((process.env.URL || 'http://127.0.0.1:8762/') + '?qa');
   await p.waitForFunction(() => window.heistQA);
+  await p.click('#edition'); // Classic interior fixture
   await p.click('#solo');
   await p.waitForFunction(
     () =>

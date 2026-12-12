@@ -1,5 +1,8 @@
 // Deterministic controller rehearsal. No position edits, disabled hazards, injected
 // item state or wall-skipping. Each frame uses keys available to a human player.
+import { approach } from './approach.mjs';
+import { action } from '../campaign.js';
+import { terminals } from '../night.js';
 import { newGame, step, score } from '../gameLogic.js';
 import { MAPS } from '../maps.js';
 import { cameraRig } from '../orbit.js';
@@ -99,7 +102,7 @@ export function route(map, r) {
     Z(-18),
     X(-17.5),
     Z(-10.25),
-    ...(map ? [Z(-12.2), X(-6), Z(-17.4), X(0)] : [X(-1.6)]),
+    ...(map ? [Z(-12.2), X(-3.4), Z(-16), X(0)] : [X(-1.6)]),
     Z(-1.1),
     X(0),
     Z(16.1),
@@ -107,8 +110,8 @@ export function route(map, r) {
   ];
   // Synchronize departure with the opening patrol on this route, in simulation ticks.
   const hold = [
-    [40, 65, 0],
-    [0, 0, 205],
+    [40, 86, 0],
+    [0, 15, 0],
   ][map][r];
   return [hold, ...entry, emp, ...item, ...security, ...escape];
 }
@@ -116,8 +119,8 @@ function state(s) {
   const p = s.players.host;
   return `${s.phase} ${s.time.toFixed(2)} @${p.x.toFixed(1)},${p.z.toFixed(1)},${p.y.toFixed(1)} ${Object.keys(s.done).join(':')} ${s.events.at(-1)?.text || ''}`;
 }
-export function rehearsal(map, r, verbose = false) {
-  let s = newGame(),
+export function rehearsal(map, r, verbose = false, noir = false) {
+  let s = newGame('host', 0, noir),
     log = [];
   const rig = cameraRig(new PerspectiveCamera(), MAPS[map]);
   for (const i of [{ use: true }, { map }, { vote: r }, { ready: true }, { launch: true }])
@@ -132,6 +135,8 @@ export function rehearsal(map, r, verbose = false) {
         crouch: keys.includes('Shift'),
         jump: n === 0 && keys.includes('Space'),
         use: n === 0 && keys.includes('e'),
+        hold: keys.includes('e'),
+        cut: n === 0 && keys.includes('c'),
       };
       if (keys.includes('f') && n === 0) {
         i.slot = keys.includes('2') ? 1 : keys.includes('1') ? 0 : 2;
@@ -147,10 +152,24 @@ export function rehearsal(map, r, verbose = false) {
   }
   function play(keys, n) {
     const ok = press(s, keys, n);
-    log.push([keys, n]);
+    if (!keys.length && log.length && !log.at(-1)[0].length) log.at(-1)[1] += n;
+    else log.push([keys, n]);
     if (!ok) throw Error(state(s));
   }
+  if (noir) {
+    approach(s, play);
+    if (s.players.host.outside) throw Error('outside');
+  }
   const steps = route(map, r);
+  if (noir) {
+    steps[0] = map === 0 && r === 1 ? 15 : 0;
+    const idx = steps.findIndex((a) => a.z === -46.5);
+    const jobs = map
+      ? [Z(-46.65), X(-2.45), Z(-47.5), 'vent', Z(-46.5), X(2.45), Z(-47.5), 'vent', Z(-46.5), X(0)]
+      : [Z(-43.8), X(-3.45), 'ledger', X(3.45), 'ledger', X(0), Z(-46.5), 'lift'];
+    steps.splice(idx, 1, map === 1 && r === 0 ? 36 : 0, ...jobs);
+    steps.splice(-2, 2, Z(12), 'exitStreet', E);
+  }
   while (steps.length) {
     const next = steps.shift();
     if (verbose) console.log(next, state(s));
@@ -166,6 +185,51 @@ export function rehearsal(map, r, verbose = false) {
     }
     if (next === E && s.players.host.y > 0 && s.players.host.vy !== 0) {
       while (s.players.host.vy !== 0) play([], 1);
+    }
+    if (noir && next === E && terminals.includes(action(s, s.players.host))) {
+      const a = action(s, s.players.host);
+      let ok = false;
+      for (const wait of [0, 30, 70, 120, 190, 250, 330, 415, 515]) {
+        for (const keys of [['Shift', 'c', 'e'], ['Shift', 'e'], ['c', 'e'], ['e']]) {
+          const trial = structuredClone(s);
+          if (!press(trial, ['Shift'], wait)) continue;
+          const n = a === 'security' ? 196 : 150;
+          if (press(trial, keys, n) && (trial.done[a] || trial.players.host.wiring)) {
+            if (wait) play(['Shift'], wait);
+            play(keys, n);
+            ok = true;
+            break;
+          }
+        }
+        if (ok) break;
+      }
+      if (!ok) throw Error('failed to hack ' + a + ' ' + state(s));
+      continue;
+    }
+    if (next === 'exitStreet') {
+      play(['s'], 139);
+      if (!s.players.host.outside) throw Error('missed street exit');
+      continue;
+    }
+    if (['ledger', 'vent', 'lift'].includes(next)) {
+      const p = s.players.host,
+        b = s.boss;
+      if (next === 'vent') {
+        const wait = Math.round((5 - (b.time % 5) - 0.32) * 60);
+        if (wait > 0) play(['Shift'], wait);
+        play(['Space'], 45);
+        play(['e', 'Shift'], 65);
+      } else if (next === 'ledger') {
+        const n = b.seals;
+        for (let i = 0; i < 34 && b.seals === n; i++) play(['Shift', 'e'], 12);
+        if (b.seals === n) throw Error('ledger ' + state(s));
+      } else {
+        const n = Math.max(0, Math.ceil((4.08 - (b.time % 6)) * 60));
+        if (n) play(['Shift'], n);
+        play(['Shift', 'e'], 1);
+      }
+      if (verbose) console.log('Boss', b);
+      continue;
     }
     if (typeof next === 'string') {
       play(next === E ? ['e'] : [next === 'emp' ? '2' : '3', 'f'], 1);
@@ -227,7 +291,7 @@ if (process.argv[1]?.endsWith('path.mjs'))
     for (const r of [0, 1, 2]) {
       if (process.env.ONLY && process.env.ONLY !== `${m.id}${r}`) continue;
       try {
-        const demo = rehearsal(m.id, r, !!process.env.DEBUG_ROUTE);
+        const demo = rehearsal(m.id, r, !!process.env.DEBUG_ROUTE, !!process.env.NOIR);
         console.log('PASS', m.id, r, demo.time, demo.score.total);
         if (process.env.DEBUG_ROUTE) console.log(demo.log);
       } catch (e) {

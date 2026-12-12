@@ -39,7 +39,7 @@ const layouts = hasMaps ? (await import('../maps.js')).MAPS : fixtures;
 function probe(T, maps, makeKit, createPipeline, buildWorld, layouts) {
   const kit = makeKit(maps()),
     s = new T.Scene(),
-    c = new T.PerspectiveCamera(61, 1, 0.04, 110),
+    c = new T.PerspectiveCamera(60, 1, 0.047, 100),
     p = createPipeline(document.body.appendChild(document.createElement('canvas')), s, c, kit);
   p.resize();
   const gl = p.renderer.getContext();
@@ -84,18 +84,36 @@ function probe(T, maps, makeKit, createPipeline, buildWorld, layouts) {
         else misses++;
       }
       const slab = ray(v.x, v.base + 0.6, v.z + 1.6, 0, -1, 0, 1).length;
+      const shell = byName(layout.id ? 'foundry' : 'palace');
       const wallHits = [
-        [-23, -20, -1, 0],
-        [23, 3, 1, 0],
-        [1, -53, 0, -1],
-        [9, 13, 0, 1],
-      ].map(([x, z, a, b]) => !!ray(x, 1.5, z, a, 0, b, 1.4).length);
+        [-31, -57, -1, 0],
+        [31, 3, 1, 0],
+        [1, -61, 0, -1],
+        [29, 13, 0, 1],
+      ].map(([x, z, a, b]) => ray(x, 1.5, z, a, 0, b, 1.02)
+        .some((h) => h.object.parent === shell && h.distance >= 0.7));
+      const ground = (x, z) => ray(x, 0.3, z, 0, -1, 0, 0.4)
+        .some((h) => h.object.parent === shell && Math.abs(h.point.y) < 0.01);
+      const corners = [-31.5, 31.5].every((x) => ground(x, -61.5) && ground(x, 13.5));
+      // Look above the tall partitions: a roof must cover the expanded
+      // wings and central nave, with no lights below the catwalk clearance.
+      const highRoof = [-28, 1, 28].every((x) => [-58, -31, -10, 5].every((z) => {
+        const roof = ray(x, 8, z, 0, 1, 0, 14).find((h) => h.object.parent === shell);
+        return roof && roof.point.y >= 10.5;
+      }));
+      // Glass has to face the inside of the sawtooth, not the sky.
+      const clerestory = layout.id === 1 && [1, -1].some((sign) =>
+        !!ray(3, 16, -48, 0, 0, sign, 10).find((h) => h.object.parent === shell)?.object.material.map
+      );
       return {
+        clerestory,
+        highRoof,
         misses,
         hits,
         slab,
         wallHits,
-        theme: !!byName(layout.id ? 'foundry' : 'palace'),
+        corners,
+        theme: !!shell,
         routes: ['sewer', 'garage', 'roof'].map((n) => !!byName(n)),
       };
     };
@@ -217,7 +235,11 @@ test(`two cached worlds: architecture, grates and shader paths (${hasMaps ? 'map
         shell.hits && shell.misses > shell.hits && shell.slab,
         'transparent central grate between solid runs: ' + JSON.stringify(shell)
       );
-      assert.ok(shell.theme && shell.wallHits.every(Boolean) && shell.routes.every(Boolean));
+      assert.deepEqual(shell.wallHits, [true, true, true, true], 'expanded wall faces at x ±32, z -62 and 14');
+      assert.ok(shell.corners, 'floor reaches every corner');
+      assert.ok(shell.highRoof, 'full roof with at least 10.5 m of clearance above the open floor');
+      if (l.id === 1) assert.ok(shell.clerestory, 'sawtooth glass is visible inside');
+      assert.ok(shell.theme && shell.routes.every(Boolean));
       const props = await page.evaluate(() => window.props());
       assert.deepEqual(props.missing, []);
       assert.ok(props.truck && props.gate && props.holo);
@@ -226,13 +248,16 @@ test(`two cached worlds: architecture, grates and shader paths (${hasMaps ? 'map
       const vault = l.stations.find((a) => a.id === 'vault');
       const views = {
         truck: [0.8, 2.4, 22, 0, 1.5, 16],
-        hall: [-10, 2.7, 10, -8, 2, -4],
+        hall: [-5.6, 2.4, 9.5, -12, 2, -4],
         vault: [vault.x + 1, vault.y + 2.6, vault.z + 6, vault.x, vault.y + 2, vault.z],
       };
       if (process.env.SHOTS) {
         for (const [j, e] of l.entries.entries())
           views['route' + j] = [e.x, e.y + 1.5, e.z + 2, e.x, e.y + 1.3, e.z - 6];
         views.middle = [0, 2.5, -21, 0, 2, -38];
+        views.gallery = [3, 5.3, -52.5, 6, 6.7, -62];
+        views.wing = [17, 2.4, -43, 26, 3.2, -60];
+        views.ceiling = [-5, 5.3, -52.5, -12, 16, -35];
       }
       for (const [name, view] of Object.entries(views))
         for (const fx of [false, true]) {

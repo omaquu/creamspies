@@ -3,8 +3,7 @@
 const between = (n, lo, hi) => Number.isInteger(n) && n >= lo && n <= hi;
 const record = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
 const coords = (v) => record(v) && [v.x, v.z].every(Number.isFinite);
-const hazard = (v) =>
-  coords(v) && [v.y, v.w, v.d, v.phase].every(Number.isFinite) && v.w > 0 && v.d > 0;
+const hazard = (v) => coords(v) && [v.y, v.w, v.d, v.phase].every(Number.isFinite) && v.w > 0 && v.d > 0;
 const list = (v, max, test) => Array.isArray(v) && v.length <= max && v.every(test);
 export function validSnapshot(s, id, leader) {
   if (
@@ -21,6 +20,26 @@ export function validSnapshot(s, id, leader) {
     !record(s.done)
   )
     return false;
+  if (
+    s.noir &&
+    (!Number.isFinite(s.districtTime) ||
+      !list(s.streetTaken, 32, (j) => between(j, 0, 31)) ||
+      !list(s.cuts, 3, (o) => coords(o) && [o.life, o.w, o.d].every(Number.isFinite)))
+  )
+    return false;
+  if (s.noir && (s.phase !== 'truck' || s.boss !== undefined)) {
+    const b = s.boss;
+    if (
+      !record(b) ||
+      typeof b.dead !== 'boolean' ||
+      typeof b.active !== 'boolean' ||
+      !coords(b.listener) ||
+      ![b.listener.y, b.listener.dir, b.time].every(Number.isFinite) ||
+      !between(b.seals, 0, 3) ||
+      !between(b.vent, 0, 3)
+    )
+      return false;
+  }
   const ids = Object.keys(s.players);
   if (
     ids.length > 3 ||
@@ -32,6 +51,12 @@ export function validSnapshot(s, id, leader) {
         k !== 'prototype' &&
         coords(p) &&
         p.id === k &&
+        (!s.noir ||
+          (typeof p.outside === 'boolean' &&
+            between(p.skills, 0, 3) &&
+            between(p.milk, 0, 1000000) &&
+            [p.spot, p.scout, p.droneCd, p.hack].every(Number.isFinite) &&
+            (!p.scout || [p.eyeX, p.eyeZ].every(Number.isFinite)))) &&
         between(p.kind, 0, 2) &&
         between(p.vote, -1, 2) &&
         [p.y, p.yaw, p.exposure, p.jailTime, p.rescue].every(Number.isFinite) &&

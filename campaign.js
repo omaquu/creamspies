@@ -1,8 +1,10 @@
+import { byVan, returnToVan } from './street.js';
+import { streetPrompt, terminals, atLink, linked } from './night.js';
 import { MAPS, ROUTES, at } from './maps.js';
 const index = (i, n) => Number.isInteger(i) && i >= 0 && i < n;
 const distance = (p, t) => Math.hypot(p.x - t.x, p.z - t.z);
-export const nearTable = (p) => distance(p, { x: 0, z: 18.45 }) <= 2.99;
-const nearRack = (p) => distance(p, { x: -3.67, z: 18 }) <= 1.68;
+export const nearTable = (p) => (p.outside ? byVan(p) : distance(p, { x: 0, z: 18.45 }) <= 2.99);
+const nearRack = (p) => !p.outside && distance(p, { x: -3.67, z: 18 }) <= 1.68;
 export const canLaunch = (s) =>
   s.phase === 'truck' && s.chosen && Object.values(s.players).every((p) => p.ready && index(p.vote, 3));
 export function majority(s) {
@@ -50,6 +52,8 @@ export function plan(s, inputs) {
     else if (i.use === true) p.planning = true;
   }
   if (h.planning && index(hi.map, 2) && (!s.chosen || hi.map !== s.map)) {
+    // Both contract and route changes can put a building over a roaming teammate.
+    if (s.noir && hi.map !== s.map) team.forEach(returnToVan);
     Object.assign(s, campaign(hi.map));
     s.chosen = true;
     for (const p of team) {
@@ -74,16 +78,21 @@ export function plan(s, inputs) {
   s.phase = 'heist';
   const layout = MAPS[s.map],
     spawn = layout.entries[s.route];
-  team.forEach((p, j) =>
-    Object.assign(p, spawn, {
-      x: spawn.x + [0, -1.25, 1.25][j],
-      planning: false,
-      moving: false,
-      vy: 0,
-      crouch: false,
-      grace: 2.4,
-    })
-  );
+  if (s.noir) {
+    team.forEach(returnToVan);
+    for (const p of team) p.planning = false;
+    s.districtTime = 0;
+  } else
+    team.forEach((p, j) =>
+      Object.assign(p, spawn, {
+        x: spawn.x + [0, -1.25, 1.25][j],
+        planning: false,
+        moving: false,
+        vy: 0,
+        crouch: false,
+        grace: 2.4,
+      })
+    );
   s.open.dock = s.route === 1;
   // A new permutation per operation. The host alone generates and replicates it.
   s.order = [0, 1, 2, 3];
@@ -124,10 +133,10 @@ export function targets(s) {
   return ['vault'];
 }
 export function action(s, p) {
-  if (!p || p.jailed) return '';
+  if (!p || p.jailed || p.outside) return '';
   if (s.phase === 'truck') return nearRack(p) ? 'rack' : nearTable(p) ? 'plan' : '';
   if (s.phase !== 'heist') return '';
-  if (s.stolen && Object.values(s.players).every((q) => !q.jailed && q.z > 14.6)) return 'win';
+  if (!s.noir && s.stolen && Object.values(s.players).every((q) => !q.jailed && q.z > 14.6)) return 'win';
   if (p.y < 1.5 && distance(p, { x: 12, z: 11.3 }) <= 1.9 && Object.values(s.players).some((q) => q.jailed))
     return 'rescue';
   // The tech crew can breach at the dock and activate the powered side terminal.
@@ -140,6 +149,8 @@ export function action(s, p) {
     distance(p, { x: 18, z: -19 }) < 2.1
   )
     return 'security';
+  if (s.noir && s.stage === 4 && (!s.boss?.dead || Object.values(s.players).some((q) => !q.entered)))
+    return '';
   for (const id of targets(s)) {
     const t = at(s, id);
     if (t && Math.abs(t.y - p.y) < 0.9 && distance(t, p) < (id === 'vault' ? 2.4 : 2.05)) return id;
@@ -147,7 +158,15 @@ export function action(s, p) {
   return '';
 }
 export function prompt(s, p) {
+  if (p.outside) return streetPrompt(s, p);
+  if (s.noir && atLink(s, p)) return 'Hold to bridge the partner line';
   const a = action(s, p);
+  if (s.noir && terminals.includes(a) && !p.wiring)
+    return !linked(s, p)
+      ? 'Partner must hold the blue line'
+      : p.exposure > 0.18
+        ? 'Break sight before hacking'
+        : 'Hold to splice • ' + Math.floor(p.hack * 100) + '%';
   if (a === 'security') return s.map ? 'Insert the fuse' : 'Unlock Security';
   if (a === 'vault') return 'Take the ' + MAPS[s.map].prize;
   return verbs[a] || '';
@@ -209,7 +228,7 @@ export function interact(s, p, i) {
     case 'vault': {
       s.stolen = true;
       s.alarmAt = s.time;
-      s.deadline = s.time + MAPS[s.map].limit;
+      s.deadline = s.time + MAPS[s.map].limit + (s.noir ? 15 : 0);
       Object.assign(s.open, { vault: false, security: false, express: false, escape: true, return: true });
       // A teammate straddling a shutter is pushed clear, never permanently embedded.
       for (const d of MAPS[s.map].doors)
@@ -258,7 +277,7 @@ export function score(s) {
     cream = s.stolen ? 1000 : 0,
     bonus = s.taken.length * 200,
     ghost = won && !s.detections ? 500 : 0;
-  const time = won ? Math.max(0, Math.floor((MAPS[s.map].limit - s.escapedIn) * 10)) : 0;
+  const time = won ? Math.max(0, Math.floor((MAPS[s.map].limit + (s.noir ? 15 : 0) - s.escapedIn) * 10)) : 0;
   const mult = ROUTES[s.route]?.mult || 1,
     base = cream + bonus + ghost + time,
     total = Math.round(base * mult);

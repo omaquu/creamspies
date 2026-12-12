@@ -32,6 +32,13 @@ test('planning console requires a venue and vote before ready; wiring identifier
     await p.click('[data-map="1"]');
     assert.ok(await p.isDisabled('#launch'));
     await p.click('[data-route="1"]');
+    assert.ok(
+      await p.locator('.blueprint').evaluate((svg) => {
+        const { x, y, width, height } = svg.viewBox.baseVal;
+        return x < -32 && x + width > 32 && y < -62 && y + height > 23;
+      }),
+      'the whole of both outer galleries must fit the plan'
+    );
     for (const [width, height] of [
       [1440, 840],
       [750, 680],

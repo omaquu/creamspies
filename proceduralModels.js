@@ -135,20 +135,20 @@ export function buildWorld(scene, kit, layout) {
     rig = group(scene),
     beams = group(rig);
   scene.background = new T.Color(f ? 0x345768 : 0x2a2049);
-  scene.fog = new T.FogExp2(f ? 0x467c8c : 0x493568, f ? 0.026 : 0.029);
+  scene.fog = new T.FogExp2(f ? 0x2d4d62 : 0x423565, f ? 0.025 : 0.027);
   const key = put(scene, new T.DirectionalLight(f ? 0xffecc8 : 0xffdfb8, 2.1), -13, 35, -6);
-  key.target = put(scene, new T.Object3D(), 0, 0, -18);
+  key.target = put(scene, new T.Object3D(), 0, 0, -24);
   key.castShadow = true;
-  Object.assign(key.shadow.camera, { left: -44, right: 44, top: 44, bottom: -44, near: 0.5, far: 90 });
+  Object.assign(key.shadow.camera, { left: -51, right: 51, top: 51, bottom: -51, near: 0.5, far: 105 });
   key.shadow.mapSize.set(2048, 2048);
   key.shadow.bias = -0.00015;
   key.shadow.normalBias = 0.026;
-  put(scene, new T.HemisphereLight(f ? 0xc2faff : 0xb6c4ff, f ? 0x6593a5 : 0x996297, f ? 1.95 : 1.55));
-  put(scene, new T.DirectionalLight(f ? 0x80eaff : 0x867aff, 0.91), 3, 3, -4);
+  put(scene, new T.HemisphereLight(f ? 0xc2e0fa : 0xb6c4ff, f ? 0x736962 : 0x996297, f ? 1.42 : 1.46));
+  put(scene, new T.DirectionalLight(f ? 0x83aacc : 0x867aff, 0.8), 3, 3, -4);
   const point = (c, i, r, x, y, z) => put(scene, new T.PointLight(c, i, r), x, y, z);
   point(0xffc686, 25, 8, -0.4, 3.82, 19.5);
   point(0x37cdff, 6, 4, 0, 1.88, 18.45);
-  const accent = f ? 0x46efff : 0xffad52;
+  const accent = f ? 0xffd69a : 0xffad52;
   for (const z of [1, -13, -29, -48]) point(accent, z === -48 ? 67 : 44, 12, 0, z === -48 && f ? 7 : 4.7, z);
   const metal = toon(0xffffff, { map: tx.metal }),
     wood = toon(0xffffff, { map: tx.wood, bands: 3 });
@@ -156,7 +156,7 @@ export function buildWorld(scene, kit, layout) {
   floor.displacementScale = 0.022;
   floor.displacementBias = -0.02;
   floor.bumpScale = 0.1;
-  tx.depth.repeat.set(6, 8.5);
+  tx.depth.repeat.set(layout.halfWidth / 4, (14 - layout.north) / 8);
   metal.normalScale.set(0.65, 0.65);
   depth(metal, { normalMap: tx.normal });
   depth(floor, { bumpMap: tx.depth, displacementMap: tx.depth });
@@ -238,6 +238,7 @@ export function buildWorld(scene, kit, layout) {
   function vat(x, z, w, d, h) {
     const r = Math.min(w, d) * 0.49,
       g = group(solid, x, 0, z);
+    g.rotation.y = Math.atan2(-x, Math.sin(z) * 14);
     const profile = [
       [0, 0.31],
       [r * 0.75, 0.34],
@@ -263,6 +264,11 @@ export function buildWorld(scene, kit, layout) {
     );
     for (const y of [0.58, 0.72, h * 0.54, h - 0.61, h - 0.5])
       cyl(g, y === 0.58 || y === h - 0.61 ? lead : trim, 0, y, 0, r + 0.04, 0.07, 0.009, 36);
+    for (const y of [0.62, h - 0.55])
+      for (let n = 0; n < 18; n++) {
+        const a = (n * PI) / 9;
+        cyl(g, dark, Math.sin(a) * (r + 0.04), y, Math.cos(a) * (r + 0.04), 0.033, 0.079, 0, 6);
+      }
     for (const s of [-1, 1])
       for (const q of [-1, 1]) cyl(g, steel, s * r * 0.56, 0.23, q * r * 0.56, 0.105, 0.46);
     cyl(g, lead, 0, h, 0, r * 0.39, 0.19);
@@ -504,7 +510,11 @@ export function buildWorld(scene, kit, layout) {
 
   batch(map);
   // Preserve the complete footprint, including the split security gates.
-  const projection = group(map);
+  const model = group(map);
+  const ratio = 1.07 / (0.026 * Math.hypot(layout.halfWidth, (14 - layout.north) / 2));
+  model.scale.set(ratio, 1, ratio);
+  model.position.z = (-20 - (14 + layout.north) / 2) * 0.026 * ratio;
+  const projection = group(model);
   for (const o of layout.solids) {
     if (o.z > 14) continue;
     const x = o.x * 0.026,
@@ -515,7 +525,7 @@ export function buildWorld(scene, kit, layout) {
   }
   const target = layout.stations.find((a) => a.id === 'vault');
   const pin = mesh(
-    map,
+    model,
     new T.OctahedronGeometry(0.073),
     f ? blue : lamp,
     target.x * 0.026,
@@ -572,7 +582,10 @@ export function buildWorld(scene, kit, layout) {
   const gates = layout.doors.map(({ id, x, z, w, h, d, label }) => {
     const door = group(rig, x, 0, z);
     door.name = 'door:' + id;
-    box(door, f ? 0x275369 : plum, 0, h / 2, 0, w, h, d, 0.012);
+    // The rolling panel retracts between fixed decorative transoms. Keeping
+    // these separate avoids a floating shutter high above an open archway.
+    const liftHeight = 5.6;
+    box(door, f ? toon(0xffffff, { map: tx.shutter }) : plum, 0, liftHeight / 2, 0, w, liftHeight, d, 0.012);
     for (const q of sides) {
       const face = group(door, 0, 0, (q * d) / 2);
       if (q < 0) face.rotation.y = PI;
@@ -586,15 +599,26 @@ export function buildWorld(scene, kit, layout) {
       cyl(face, dark, 0, 1.94, 0.09, 0.86, 0.12, 0, 36).rotation.x = H;
       hoop(face, red, 0, 1.94, 0.16, 0.68, 0.031);
       box(face, band, 0, 1.94, 0.177, 0.52, 0.52, 0.11, 0).rotation.z = PI / 4;
-      const head = group(solid, x, 0, z + q * (d / 2 + 0.24));
+      const head = group(solid, x, 1.28, z + q * (d / 2 + 0.24));
       if (q < 0) head.rotation.y = PI;
+      box(head, f ? lead : plum, 0, 6.32, 0, w, 2.44, 0.14, 0);
+      for (const side of sides) {
+        for (let j = 0; j < 3; j++) {
+          const span = w * (0.34 - 0.066 * j);
+          box(head, f ? trim : brass, side * (span * 0.5 + 1.06), 6.6 - j * 0.27, 0.1, span, 0.088, 0.072, 0);
+        }
+        box(head, band, side * (w / 2 - 0.16), 1.43, 0, 0.18, 5.42, 0.15, 0);
+      }
+      hoop(head, band, 0, 6.32, 0.115, 0.79, 0.05);
+      box(head, f ? trim : brass, 0, 6.32, 0.115, 0.61, 0.61, 0.09, 0).rotation.z = PI / 4;
+      box(head, band, 0, 7.53, 0, w + 0.3, 0.1, 0.2, 0);
       box(head, dark, 0, 4.64, 0, w + 0.3, 1, 0.25, 0);
       box(head, band, 0, 5.17, 0, w + 0.43, 0.095, 0.34, 0);
       sign(head, label, 0, 4.66, 0.14, 3.56, 0.74, f ? '#b4ffff' : '#ffe6a3', f ? '#164857' : '#401c45');
     }
-    const signal = box(rig, red, x, 4.23, z, w - 0.3, 0.08, d + 0.81, 0);
+    const signal = box(rig, red, x, 5.51, z, w - 0.3, 0.08, d + 0.81, 0);
     batch(door);
-    return { id, door, signal, h };
+    return { id, door, signal, liftHeight };
   });
   const stations = [];
   function terminal({ x, z, y, id, label }, service = false) {
@@ -732,7 +756,7 @@ export function buildWorld(scene, kit, layout) {
     mesh(glass, new T.CylinderGeometry(0.97, 0.97, 2.05, 36, 1, true), fx.glass, 0, 1.05, 0, 0);
     for (const y of [0.08, 2.07]) hoop(glass, brass, 0, y, 0, 0.96, 0.036).rotation.x = H;
   }
-  const back = group(solid, vault.x, f ? 5.5 : 3.85, -53.55);
+  const back = group(solid, vault.x, f ? 5.5 : 3.85, layout.north + 0.46);
   cyl(back, dark, 0, 0, 0, 3.64, 0.24, 0, 56).rotation.x = H;
   for (const r of [2.8, 3.42, 3.7]) hoop(back, r === 3.42 ? (f ? blue : lamp) : band, 0, 0, 0.13, r, 0.095);
   for (let i = 0; i < 32; i++) {
@@ -844,7 +868,7 @@ export function buildWorld(scene, kit, layout) {
       const u = s * w * 0.33;
       cyl(head, metal, u, 3.35, 0, 0.23, 5.25, 0, 16);
       cyl(head, trim, u, 0.83, 0, 0.35, 0.23, 0, 16);
-      cyl(bed, lead, u, 7.36, 0, 0.42, 5.26, 0, 16);
+      cyl(bed, lead, u, 9.91, 0, 0.42, 10.36, 0, 16);
       for (const y of [4.85, 5.21, 6.7]) cyl(bed, color, u, y, 0, 0.451, 0.16, 0, 16);
       box(head, red, 0, 0.683, (s * d) / 2, w * 0.68, 0.061, 0.031, 0);
       box(bed, color, 0, 0.043, s * d * 0.48, w, 0.038, 0.115, 0);
@@ -860,9 +884,25 @@ export function buildWorld(scene, kit, layout) {
       for (const q of sides)
         mesh(steam, new T.PlaneGeometry(1.19, 2.1), mist, s * w * 0.46, 0, q * d * 0.38, 0).rotation.y =
           s * 0.48;
-    return { g, head, warning, steam, x, z };
+    return { g, head, warning, steam, x, z, w, d };
   });
   const siren = point(0xff143e, 0, 16, 0, 3, -40);
+  // The press can be between the centered orbit lens and the player. Cut
+  // away its overhead assembly only; keep warning lights and collision live.
+  const line = new T.Ray(),
+    housing = new T.Box3(),
+    intersection = new V();
+  function obscures(eye, player, x, z, y, w, d) {
+    if (!player || !eye) return false;
+    housing.min.set(x - w / 2 - 0.13, y - 0.15, z - d / 2 - 0.13);
+    housing.max.set(x + w / 2 + 0.13, y + 0.98, z + d / 2 + 0.13);
+    if (housing.containsPoint(eye)) return true;
+    line.origin.copy(eye);
+    line.direction.set(player.x, player.y + 1.6, player.z).sub(eye);
+    const distance = line.direction.lengthSq();
+    line.direction.normalize();
+    return !!line.intersectBox(housing, intersection) && eye.distanceToSquared(intersection) < distance;
+  }
 
   batch(solid);
   batch(inside);
@@ -876,16 +916,18 @@ export function buildWorld(scene, kit, layout) {
     solid,
     inside,
     beams,
-    update(st, t, dt) {
+    update(st, t, dt, eye, player) {
       const angle = st.phase === 'truck' || st.phase === 'won' ? 0 : 1.75;
       open = T.MathUtils.damp(open, angle, 6, dt);
       for (let { s, hinge } of hinges) hinge.rotation.y = -s * open;
       map.rotation.y = 0.17 * Math.sin(t * 0.62);
       pin.position.y = 0.49 + 0.058 * Math.sin(t * 3);
       pin.rotation.y = t * 1.6;
-      for (const { id, door, h, signal } of gates) {
+      for (const { id, door, liftHeight, signal } of gates) {
         const unlocked = !!st.open?.[id];
-        door.position.y = T.MathUtils.damp(door.position.y, unlocked ? h + 0.12 : 0, 6, dt);
+        door.position.y = T.MathUtils.damp(door.position.y, unlocked ? liftHeight : 0, 6, dt);
+        door.scale.y = Math.max(0.001, 1 - door.position.y / liftHeight);
+        door.visible = door.position.y < liftHeight - 0.01;
         signal.material = unlocked ? mint : red;
       }
       for (const { id, g, body, pickup, service } of stations) {
@@ -929,11 +971,12 @@ export function buildWorld(scene, kit, layout) {
           g.scale.x = a.w;
         }
       });
-      presses.forEach(({ g, head, warning, steam, x, z }) => {
+      presses.forEach(({ g, head, warning, steam, x, z, w, d }) => {
         const b = st.presses?.find((o) => o.x === x && o.z === z);
         g.visible = !!b;
         if (!b) return;
         head.position.y = b.y;
+        head.visible = !obscures(eye, player, x, z, b.y, w, d);
         warning.visible = b.warning;
         steam.visible = b.warning || b.y < 0.35;
         steam.position.y = 0.23 + ((t * 1.72) % 1);

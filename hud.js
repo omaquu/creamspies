@@ -1,3 +1,7 @@
+import { districtPlan, van, byShop, lamp, SKILLS } from './street.js';
+import { socket, atLink, shades } from './night.js';
+import { rooftopDestination } from './nightView.js';
+import { bossHint, bossTarget, bossPrompt } from './bosses.js';
 import { needle, prompt, score } from './gameLogic.js';
 import { GADGETS } from './gadgets.js';
 import { colors, names } from './visuals.js';
@@ -23,6 +27,10 @@ export function panel(heading, body, wide = false, close = true) {
 export function help() {
   const keys = [
     ['W A S D', 'Move'],
+    ['C', 'Cut the nearest patrol route'],
+    ['R', 'Scout / recall (Tux training)'],
+    ['E at Vesper', 'Buy skills with milk'],
+    ['Hold E', 'Climb · splice · link'],
     ['Mouse / arrows', 'Look around'],
     ['Shift / Ctrl', 'Sneak through vents'],
     ['Space', 'Jump or vault'],
@@ -39,7 +47,7 @@ export function help() {
   ];
   panel(
     'Midnight contracts',
-    `<p>Press E at the hologram. The host chooses a contract. Vote, ready up and launch. Follow the gold marker through four stages. Once you have the prize, use the west exits and bring every agent back to the truck.</p><div class="keylist">${keys.map(([a, b]) => `<div><b>${a}</b><span>${b}</span></div>`).join('')}</div><h2>Stay quiet</h2><p>Sneak past rats. Freeze when a guard looks up through a grate. Jump low lasers, duck high beams and wait for presses to lift. In the Pound, stop the needle on green. A miss jams the lock; a friend can still help.</p><button class="panelbtn gold" id="gotit">Got it</button>`,
+    `<p>After Hours: collect three milk bottles on Lantern Row. Trade with Vesper under the green map dot or press E at the van. Hold E on the ladder, leap roof to roof and jump onto the wire. Match the gold route on Q. Classic starts indoors instead. The host chooses a contract. Vote, ready up and launch. Follow the gold marker through four stages. Once you have the prize, use the west exits and bring every agent back to the truck.</p><div class="keylist">${keys.map(([a, b]) => `<div><b>${a}</b><span>${b}</span></div>`).join('')}</div><h2>Stay quiet</h2><p>Move on all fours in ink-blue shadows. Hold E still to splice, use C to block patrols for 12 seconds. With partners, hold the blue line and hack separately. Keep still if a spotlight searches. Sneak past rats. Freeze when a guard looks up through a grate. Jump low lasers, duck high beams and wait for presses to lift. In the Pound, stop the needle on green. A miss jams the lock; a friend can still help.</p><button class="panelbtn gold" id="gotit">Got it</button>`,
     true
   );
 }
@@ -113,9 +121,57 @@ function radar(st, p, yaw, big = false) {
     c.fillStyle = col;
     c.fillRect(b.x - b.w / 2, b.z - b.d / 2, b.w, Math.max(b.d, 0.39));
   };
+  if (p.outside) {
+    const plan = districtPlan(st.map, st.route);
+    if (big) {
+      c.translate(270, 395);
+      c.scale(7.5, 7.5);
+      c.translate(0, -59.5);
+    } else {
+      c.translate(180, 180);
+      dot(0, 0, 172, '#080e16eb');
+      dot(0, 0, 171, '#c7ab84', 4);
+      c.clip();
+      c.scale(8, 8);
+      c.rotate(-yaw);
+      c.translate(-p.x, -p.z);
+    }
+    for (const b of plan.blocks) block(b, b.type === 'roof' ? '#345361' : '#617079');
+    block({ x: 0, z: 85, w: 4, d: 10 }, '#ded0af');
+    c.beginPath();
+    c.moveTo(0, 76);
+    for (const q of plan.marks) c.lineTo(q.x, q.z);
+    c.lineWidth = 0.21;
+    c.setLineDash([0.48, 0.5]);
+    c.strokeStyle = '#e6aa5a';
+    c.stroke();
+    c.setLineDash([]);
+    for (const w of plan.ropes) block({ x: w.x, z: (w.z1 + w.z2) / 2, w: 0.3, d: w.z1 - w.z2 }, '#f0d7b6');
+    plan.milk.forEach((v, i) => {
+      if (!st.streetTaken.includes(i)) dot(v.x, v.z, 0.38, '#b3eeff');
+    });
+    dot(-6, 76, 0.9, '#a6f2c8');
+    dot(plan.hatch.x, plan.hatch.z, 0.8, '#ffb646');
+    const light = lamp(st);
+    dot(light.x, light.z, light.r, '#ea663765');
+    for (const q of Object.values(st.players))
+      if (q.outside) dot(q.x, q.z, 0.76, q === p ? '#fff' : '#86eae6');
+    if (big) {
+      c.fillStyle = '#ffddb0';
+      c.font = 'bold 1.8px monospace';
+      c.fillText('VESPER', -17, 77);
+      c.fillText('TRUCK', 4, 84);
+      c.fillText('FIRE ESCAPE', 5, 69);
+      c.fillText('WIRE', plan.ropes[0].x + 1, 46);
+      c.fillText('SKYLIGHT', plan.hatch.x - 6, 29);
+    }
+    c.restore();
+    return;
+  }
   if (big) {
-    c.translate(270, 540);
-    c.scale(9.4, 9.4);
+    const k = Math.min(500 / (2 * layout.halfWidth), 740 / (23 - layout.north));
+    c.translate(270, 395 - ((23 + layout.north) * k) / 2);
+    c.scale(k, k);
   } else {
     c.translate(180, 180);
     dot(0, 0, 172, '#061929df');
@@ -126,17 +182,27 @@ function radar(st, p, yaw, big = false) {
     c.rotate(-yaw);
     c.translate(-p.x, -p.z);
   }
+  if (st.noir) {
+    for (const b of shades) block(b, '#264262');
+    for (const b of st.cuts) block(b, '#ef9543');
+    const a = socket(st);
+    if (a) dot(a.x, a.z, 1.3, '#60dfff');
+  }
   c.strokeStyle = '#679bab';
   c.lineWidth = 0.21;
-  c.strokeRect(-24, -54, 48, 68);
+  c.strokeRect(-layout.halfWidth, layout.north, 2 * layout.halfWidth, 14 - layout.north);
   c.strokeRect(-4, 14, 8, 9);
   c.strokeStyle = '#87dbff21';
-  for (let i = -54; i < 24; i += 3) {
+  for (let i = layout.north; i < layout.halfWidth; i += 3) {
     c.beginPath();
-    c.moveTo(i, -54);
-    c.lineTo(i, 23);
-    c.moveTo(-24, i);
-    c.lineTo(24, i);
+    if (Math.abs(i) < layout.halfWidth) {
+      c.moveTo(i, layout.north);
+      c.lineTo(i, 14);
+    }
+    if (i < 14) {
+      c.moveTo(-layout.halfWidth, i);
+      c.lineTo(layout.halfWidth, i);
+    }
     c.stroke();
   }
   for (const a of layout.solids)
@@ -228,10 +294,61 @@ export function hud(st, id, crew, slot, load, yaw, locked) {
     room = crew?.code,
     layout = MAPS[st.map],
     team = Object.values(st.players),
-    act = prompt(st, p),
+    act =
+      st.noir && !p.outside && !p.jailed && st.boss && !st.boss.dead && st.stage === 4
+        ? bossPrompt(st, p) || prompt(st, p)
+        : prompt(st, p),
     route = ROUTES[st.route];
-  const [target, hint] = objective(st, p);
-  text('area', truck ? 'Milk truck  /  Briefing' : `0${Number(st.stage)}  /  ${layout.areas[st.stage - 1]}`);
+  let [target, hint] = objective(st, p),
+    dest = null,
+    zone = truck ? 'Milk truck  /  Briefing' : `0${Number(st.stage)}  /  ${layout.areas[st.stage - 1]}`;
+  if (p.outside) {
+    zone = 'Lantern Row  /  ' + (truck ? 'Street' : 'Approach');
+    dest =
+      truck || st.stolen ? { ...van, label: 'Truck' } : rooftopDestination(districtPlan(st.map, st.route), p);
+    target = st.stolen ? 'Rendezvous at the truck' : truck ? 'Case the building' : dest.label;
+    hint = st.stolen
+      ? 'Regroup at the rear doors'
+      : truck
+        ? 'E by van to plan · Vesper buys milk to the west'
+        : p.climbing
+          ? 'Keep holding E'
+          : p.rope
+            ? 'Follow the wire · Jump off near the far post'
+            : p.y < 1.6
+              ? 'Hold E at ladder · climb to the roof'
+              : dest.label === 'High wire'
+                ? 'Avoid the beam · jump onto the wire'
+                : dest.label === 'Balance'
+                  ? 'Line up and jump forward onto the wire'
+                  : dest.label === 'Skylight'
+                    ? 'Press E to enter'
+                    : 'Jump from the edge · Space';
+    if (byShop(p) && !st.stolen) {
+      target = 'Vesper • night market';
+      hint = 'E to buy training with milk';
+    }
+  } else if (st.noir && !p.jailed) {
+    if (st.boss && !st.boss.dead && st.stage === 4 && !st.stolen && p.z < -38) {
+      target = st.map ? 'The Master Chef' : 'The Don';
+      hint = bossHint(st, p);
+      dest = bossTarget(st, p);
+    }
+    if (socket(st)) {
+      hint = atLink(st, p)
+        ? 'Hold E while your partner hacks'
+        : 'One spy holds the blue line · another hacks';
+      if (p.id !== st.host) dest = socket(st);
+    }
+    if (st.stolen) hint = 'Take the west exits · Return to the street';
+  }
+  text(
+    'credit',
+    st.noir
+      ? `${p.milk} MILK   /   ${p.skills & 1 ? ['AFTERSTEP', 'R · GLASSWING', 'E · CLAWS'][p.kind] : 'NO TRAINING'}${p.skills & 2 ? ' + ' + SKILLS[p.kind][1][0] : ''}`
+      : ''
+  );
+  text('area', zone);
   text('objective', target);
   text('hint', hint);
   html(
@@ -266,12 +383,12 @@ export function hud(st, id, crew, slot, load, yaw, locked) {
           ? `${route.short} ×${route.mult.toFixed(2)}${st.route === 0 && st.time < 180 ? ' · Wet ' + time(180 - st.time) : ''}`
           : ''
   );
-  const d = course(st, p),
+  const d = dest || course(st, p),
     angle = d ? Math.atan2(d.x - p.x, p.z - d.z) - yaw : 0;
   html(
     'bearing',
-    d && !truck && dist(p, d) > 2.05
-      ? `<i style="transform:rotate(${angle.toFixed(2)}rad)">➤</i>${d.label} · ${Math.ceil(dist(p, d))}m`
+    d && (!truck || p.outside) && dist(p, d) > 2.05
+      ? `<i style="transform:rotate(${angle.toFixed(2)}rad)">➤</i>${String(d.label || 'Target').replace(/[<>&]/g, '')} · ${Math.ceil(dist(p, d))}m`
       : ''
   );
   const beam = st.guards.find((g) => g.inspect && g.inspect.left > 0 && dist(g.inspect, p) < 2.7 && p.y > 3),
@@ -305,11 +422,13 @@ export function hud(st, id, crew, slot, load, yaw, locked) {
       ? ''
       : act
         ? `<kbd>${/hold/i.test(act) ? 'Hold E' : 'E'}</kbd> ${act.replace(/^hold to /i, '')}`
-        : truck
-          ? 'Approach the hologram'
-          : p.z > 14.6
-            ? 'Waiting for the crew'
-            : ''
+        : p.outside
+          ? ''
+          : truck
+            ? 'Approach the hologram'
+            : p.z > 14.6
+              ? 'Waiting for the crew'
+              : ''
   );
   const safe = Math.round((1 - Math.min(1, p.exposure)) * 100),
     stress = p.exposure > 0.04;
@@ -317,13 +436,26 @@ export function hud(st, id, crew, slot, load, yaw, locked) {
     'stealth',
     p.rescue > 0
       ? 'Picking lock'
-      : p.box && !p.moving
-        ? 'Disguised'
-        : `${stress ? 'Spotted' : p.crouch ? 'Sneaking' : 'Hidden'}  ${safe}%`
+      : p.scout
+        ? `Glasswing · ${Math.ceil(p.scout)}s`
+        : p.hack
+          ? `Splicing ${Math.floor(p.hack * 100)}%`
+          : p.linking
+            ? 'Line live'
+            : p.rope
+              ? 'On wire'
+              : p.shadow && p.crouch && !stress
+                ? 'In shadow'
+                : p.shadow && !stress
+                  ? 'Shift • get low'
+                  : p.box && !p.moving
+                    ? 'Disguised'
+                    : `${stress ? 'Spotted' : p.crouch ? 'Sneaking' : 'Hidden'}  ${safe}%`
   );
   $('meter').setAttribute('stroke-dasharray', `${p.rescue > 0 ? p.rescue * 100 : safe} 100`);
   $('meter').setAttribute('stroke', stress ? '#ff7651' : '#79eab0');
   $('gauge').hidden = p.jailed || truck;
+  $('aim').hidden = p.jailed || truck || p.outside || !!p.scout;
   const labels = ['Laser', 'Yarn', 'Cream', 'Sleep', 'Box', 'EMP', 'Mouse', 'Claw'];
   html(
     'belt',
@@ -354,6 +486,20 @@ export function hud(st, id, crew, slot, load, yaw, locked) {
           ? 'WASD move   ·   Tab loadout   ·   Esc settings'
           : 'Q map   ·   Shift sneak   ·   Space jump   ·   Click to use'
   );
+  if (st.noir && !p.jailed) {
+    $('belt').hidden = !!p.outside;
+    text(
+      'guide',
+      p.scout
+        ? 'WASD fly · R recall · Your body is exposed'
+        : p.outside
+          ? 'Q map   /   Shift prowl   /   Space jump   /   Tab kit'
+          : `C shutter ${p.cutCd ? Math.ceil(p.cutCd) + 's' : 'ready'}   /   Hold E splice   /   Q map`
+    );
+    if (p.outside) text('warning', p.spot > 0.05 ? 'Searchlight · get clear!' : '');
+    if (p.hack) $('meter').setAttribute('stroke-dasharray', p.hack * 100 + ' 100');
+    if (p.scout) text('interact', '');
+  } else $('belt').hidden = false;
   radar(st, p, yaw);
   if (!$('atlas').hidden) radar(st, p, yaw, true);
 }

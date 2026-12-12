@@ -27,6 +27,7 @@ try {
     await p.waitForTimeout(140);
     await shot('operator' + width);
   }
+  await p.click('#edition'); // Classic interior fixture
   await p.click('#solo');
   await p.waitForSelector('#hud');
   await p.keyboard.press('e');
@@ -37,6 +38,14 @@ try {
   await p.waitForFunction(() => heistQA.state.phase === 'heist');
   await p.waitForTimeout(850);
   await p.evaluate(() => heistQA.stop(true));
+  const surfaces = await p.evaluate(() => {
+    const tx = heistQA.kit.textures;
+    return [tx.metal.image.width, tx.wood.image.width, tx.shutter?.image.width];
+  });
+  assert.ok(
+    surfaces.every((w) => w >= 1024),
+    'brushed steel, wood and shutter art have room for painted details'
+  );
   const set = async ({
     x = 0,
     z = 2.6,
@@ -60,6 +69,11 @@ try {
     );
   await shot('roof');
   await set({ x: 12, z: -14.5, y: 3.8, crouch: true, pitch: -1 });
+  const warning = await p.locator('#warning').boundingBox();
+  assert.ok(
+    warning && warning.y + warning.height < p.viewportSize().height * 0.46,
+    'keep hazards clear of the centerline'
+  );
   await shot('peek');
   await set({ x: 0, z: -5.85, pitch: -0.13, yaw: -0.7 });
   await shot('factory');
@@ -93,8 +107,8 @@ try {
       p.load = [n, (n + 1) % 8, (n + 2) % 8];
       s.guards.forEach((g) => (g.stun = 12));
       if (n === 3) {
-        Object.assign(s.guards[0], { x: 2.15, z: -9, yaw: Math.PI, stun: 0, mode: 'patrol' });
-        heistQA.view(Math.PI, -0.04);
+        Object.assign(s.guards[0], { x: 3, z: -9, yaw: Math.PI, stun: 0, mode: 'patrol' });
+        heistQA.view(Math.PI, -0.18);
         heistQA.run(0);
       }
     }, n);

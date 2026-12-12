@@ -1,4 +1,8 @@
 import * as T from 'three';
+import { districtPlan, byShop, SKILLS } from './street.js';
+import { buildDistrict } from './district.js';
+import { buildBoss } from './bossArt.js';
+import { nightProps, streetCamera, roofSigns, droneCamera } from './nightView.js';
 import { validSnapshot } from './snapshots.js';
 import { PointerLockControls } from 'three/addons/controls/PointerLockControls.js';
 import { maps } from './proceduralTextures.js';
@@ -16,7 +20,7 @@ import { briefing, wiring } from './briefing.js';
 import { icon } from './icons.js';
 import { $, toast, panel, hud, help, rack, result } from './hud.js';
 
-const prefs = { pbr: true, bloom: true, sound: true, sensitivity: 1, kind: 0, load: [0, 1, 2] };
+const prefs = { music: true, pbr: true, bloom: true, sound: true, sensitivity: 1, kind: 0, load: [0, 1, 2] };
 try {
   const p = JSON.parse(localStorage.getItem('cream-spies-02'));
   if (
@@ -44,23 +48,70 @@ let rig,
   sheet,
   closing = '';
 const levels = new Map();
-function mount(index) {
-  if (mounted?.id === index) return;
+function mount(index, outside = false) {
+  const noir = !!state?.noir,
+    route = Math.max(0, state?.route || 0);
+  const tag = outside ? `street:${index}:${route}` : `inside:${index}:${noir}`;
+  if (mounted?.id === tag) return;
   if (mounted) scene.remove(mounted.root);
-  if (!levels.has(index)) {
+  if (!levels.has(tag)) {
     const root = new T.Scene(),
       map = MAPS[index];
-    levels.set(index, { id: index, root, world: buildWorld(root, kit, map), rig: cameraRig(camera, map) });
+    if (outside) {
+      const plan = districtPlan(index, route),
+        district = buildDistrict(root, kit, plan),
+        signs = roofSigns(root, plan);
+      levels.set(tag, {
+        id: tag,
+        root,
+        world: {
+          update(s, t, dt, eye, p) {
+            district.update(s, t, dt, p, eye);
+            signs(s, t, p);
+          },
+        },
+        rig: streetCamera(camera, plan),
+      });
+    } else {
+      const environment = buildWorld(root, kit, map),
+        props = noir ? nightProps(root) : null,
+        boss = noir ? buildBoss(root, kit, index) : null;
+      levels.set(tag, {
+        id: tag,
+        root,
+        world: {
+          update(s, t, dt, eye, p) {
+            environment.update(s, t, dt, eye, p);
+            props?.(s, t, dt, p);
+            if (s.boss) boss?.update(s, t, dt, p);
+          },
+        },
+        rig: cameraRig(camera, map),
+      });
+    }
   }
-  mounted = levels.get(index);
+  mounted = levels.get(tag);
   scene.add(mounted.root);
   scene.background = mounted.root.background;
   scene.fog = mounted.root.fog;
   world = mounted.world;
   rig = mounted.rig;
+  camera.far = outside ? 220 : 110;
+  camera.updateProjectionMatrix();
 }
 const command = (value) => Object.assign(edges, value);
-const commandFields = ['map', 'vote', 'wire', 'ready', 'launch', 'closePlan', 'closeWire'];
+const commandFields = [
+  'buy',
+  'cut',
+  'scout',
+  'map',
+  'vote',
+  'wire',
+  'ready',
+  'launch',
+  'closePlan',
+  'closeWire',
+];
 const head = new T.PerspectiveCamera(),
   controls = new PointerLockControls(head, canvas);
 head.rotation.order = 'YXZ';
@@ -107,6 +158,65 @@ function pick(n) {
   $('name').textContent = names[prefs.kind];
   Array.from($('pips').children).forEach((el, i) => el.classList.toggle('active', i === prefs.kind));
   save();
+}
+let afterHours = true,
+  savedKey = '';
+function startSession(id) {
+  const s = newGame(id, prefs.kind, afterHours);
+  if (id === 'solo' && s.noir) {
+    try {
+      const save = JSON.parse(localStorage.getItem('lantern-training:' + prefs.kind));
+      if (
+        save &&
+        Number.isInteger(save.milk) &&
+        save.milk >= 0 &&
+        save.milk <= 9999 &&
+        Number.isInteger(save.skills) &&
+        save.skills >= 0 &&
+        save.skills <= 3
+      ) {
+        s.players.solo.skills = save.skills;
+        s.players.solo.milk = save.milk;
+      }
+    } catch {}
+  }
+  return s;
+}
+function shop() {
+  const p = state.players[me];
+  overlay('shop');
+  const draw = () => {
+    const p = state.players[me];
+    panel(
+      'Vesper • Night market',
+      `<p>“I deal in quiet exits. You brought the milk?”</p><h2>${names[p.kind]} · ${p.milk} milk</h2>` +
+        SKILLS[p.kind]
+          .map(([name, desc, cost], n) => {
+            const paid = p.skills & (1 << n);
+            return `<button class="purchase" data-buy="${n}" ${paid || p.milk < cost ? 'disabled' : ''}><b>${name}</b><span>${desc}</span><strong>${paid ? 'Learned' : cost + ' milk'}</strong></button>`;
+          })
+          .join('') +
+        `<p>${crew ? 'Crew credit is shared on pickup. Training lasts for this room.' : 'Solo training stays on this device.'}</p><button id="backstreet" class="panelbtn gold">Back to the street</button>`
+    );
+    $('backstreet').onclick = close;
+    for (const el of document.querySelectorAll('[data-buy]'))
+      el.onclick = () => {
+        command({ buy: Number(el.dataset.buy) });
+        el.disabled = true;
+      };
+  };
+  draw();
+  let stamp = p.skills + ':' + p.milk;
+  sheet = {
+    update(s) {
+      const p = s.players[me],
+        key = p.skills + ':' + p.milk;
+      if (key !== stamp) {
+        draw();
+        stamp = key;
+      }
+    },
+  };
 }
 function resetView() {
   head.rotation.set(-0.263, 0, 0, 'YXZ');
@@ -184,7 +294,7 @@ function enter(st, id) {
   state = st;
   me = id;
   mode = 'game';
-  mount(st.map);
+  mount(st.map, st.players[id].outside);
   cast ??= visuals(scene, kit, MAPS[st.map]);
   $('title').hidden = $('top').hidden = $('sky').hidden = true;
   $('hud').hidden = false;
@@ -207,6 +317,7 @@ function enter(st, id) {
 function setSound(on) {
   prefs.sound = on;
   sfx.mute(!on);
+  sfx.music(on && prefs.music);
   $('sound').innerHTML = icon(on ? 'sound' : 'silent');
   $('sound').setAttribute('aria-pressed', String(on));
   save();
@@ -234,12 +345,13 @@ function settings() {
     `<div class="row"><span>${label}</span><button aria-pressed="${on}" id="${id}">${on ? 'On' : 'Off'}</button></div>`;
   panel(
     game && !crew ? 'Paused' : 'Settings',
-    `${game && crew ? '<p>Co-op keeps running while you’re here.</p>' : ''}${row('pbr', 'PBR / Depth Maps', prefs.pbr)}${row('bloom', 'Bloom / Shaders', prefs.bloom)}${row('audio', 'Sound effects', prefs.sound)}${crew ? row('mic', 'Proximity voice · M', !crew.muted) : ''}<div class="row"><label for="sense">Mouse sensitivity</label><input id="sense" type="range" value="${prefs.sensitivity}" min="0.3" max="2.5" step="0.1"></div>${game ? '<button class="panelbtn" id="controls">How to play</button>' : ''}<button class="panelbtn gold" id="resume">${game ? 'Resume' : 'Done'}</button>${game ? '<button class="panelbtn" id="leave">Main menu</button>' : ''}`
+    `${game && crew ? '<p>Co-op keeps running while you’re here.</p>' : ''}${row('pbr', 'PBR / Depth Maps', prefs.pbr)}${row('bloom', 'Bloom / Shaders', prefs.bloom)}${row('audio', 'Sound', prefs.sound)}${row('music', 'Noir score', prefs.music)}${crew ? row('mic', 'Proximity voice · M', !crew.muted) : ''}<div class="row"><label for="sense">Mouse sensitivity</label><input id="sense" type="range" value="${prefs.sensitivity}" min="0.3" max="2.5" step="0.1"></div>${game ? '<button class="panelbtn" id="controls">How to play</button>' : ''}<button class="panelbtn gold" id="resume">${game ? 'Resume' : 'Done'}</button>${game ? '<button class="panelbtn" id="leave">Main menu</button>' : ''}`
   );
-  for (const k of ['pbr', 'bloom', 'audio'])
+  for (const k of ['pbr', 'bloom', 'audio', 'music'])
     $(k).onclick = () => {
       if (k === 'audio') setSound(!prefs.sound);
       else prefs[k] = !prefs[k];
+      if (k === 'music') sfx.music(prefs.sound && prefs.music);
       if (k === 'pbr') kit.setDepth(prefs.pbr);
       save();
       const on = prefs[k === 'audio' ? 'sound' : k];
@@ -301,7 +413,8 @@ function acceptInput(id, v) {
     v.load.every((x) => Number.isInteger(x) && x >= 0 && x < 8)
   )
     n.load = v.load;
-  for (const k of ['jump', 'fire', 'use']) n[k] = n[k] || v[k] === true;
+  if (Number.isInteger(v.buy) && v.buy >= 0 && v.buy <= 1) n.buy = v.buy;
+  for (const k of ['jump', 'fire', 'use', 'cut', 'scout']) n[k] = n[k] || v[k] === true;
   for (const k of ['hold', 'crouch']) n[k] = v[k] === true;
   for (const k of ['map', 'vote', 'wire']) if (Number.isInteger(v[k])) n[k] = v[k];
   for (const k of ['ready', 'launch', 'closePlan', 'closeWire']) if (typeof v[k] === 'boolean') n[k] = v[k];
@@ -375,7 +488,7 @@ async function connect(code) {
     if (code) await net.join(code);
     else {
       await net.host();
-      if (net === crew) enter(newGame(net.id, prefs.kind), net.id);
+      if (net === crew) enter(startSession(net.id), net.id);
     }
   } catch (e) {
     if (net === crew) mainMenu(e.message || 'Unable to connect. Check your internet connection.');
@@ -447,8 +560,19 @@ function simulation(dt) {
   }
 }
 function reconcile() {
-  mount(state.map);
   const local = state.players[me];
+  if (!local) return;
+  mount(state.map, local.outside);
+  if (state.noir && !crew) {
+    const v = JSON.stringify({ milk: local.milk, skills: local.skills }),
+      key = 'lantern-training:' + local.kind;
+    if (savedKey !== key + v) {
+      try {
+        localStorage.setItem(key, v);
+        savedKey = key + v;
+      } catch {}
+    }
+  }
   const wanted = local.planning ? 'plan' : local.wiring ? 'wire' : '';
   if (!closing && wanted && !done() && !dialog) {
     overlay(wanted);
@@ -506,8 +630,9 @@ function draw(dt, now, force = false) {
   const p = state.players[me];
   if (!p) return;
   const yaw = -head.rotation.y,
-    showSelf = rig.update(p, yaw, head.rotation.x, state.phase, state.open);
-  world.update(state, anim, dt);
+    showSelf = rig.update(p, yaw, head.rotation.x, state.phase, state.open, force ? 0 : dt);
+  if (p.scout) droneCamera(camera, p, yaw);
+  world.update(state, anim, dt, camera.position, p);
   cast.update(state, me, dt, anim, crew, showSelf, yaw);
   render.render(anim, prefs.bloom);
   const dist = Math.min(
@@ -517,6 +642,17 @@ function draw(dt, now, force = false) {
       .map((a) => Math.hypot(Math.max(0, Math.abs(a.x - p.x) - a.w / 2), p.z - a.z, p.y))
   );
   sfx.update(dt, {
+    active: !done() && (!dialog || !!crew),
+    outside: !!p.outside,
+    rope: !!p.rope,
+    climbing: !!p.climbing,
+    airborne: p.vy !== 0,
+    shadow: !!p.shadow,
+    tension: p.exposure,
+    boss: !!state.boss && !state.boss.dead && p.z < -39 && state.stage === 4,
+    hack: p.hack || 0,
+    drone: !!p.scout,
+    map: state.map,
     alarm: !done() && state.stolen && !(dialog && !crew),
     laser: state.phase !== 'heist' || dialog ? 0 : Math.max(0, 1 - dist / 5),
     moving: p.moving && playing(),
@@ -546,7 +682,13 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 function fire() {
-  if (playing() && state.phase === 'heist' && !state.players[me].jailed)
+  if (
+    playing() &&
+    state.phase === 'heist' &&
+    !state.players[me].jailed &&
+    !state.players[me].outside &&
+    !state.players[me].scout
+  )
     Object.assign(edges, { fire: true, ...rig.aim(state.players[me].load[slot] === 3 ? state.guards : []) });
 }
 window.addEventListener('keydown', (e) => {
@@ -603,7 +745,13 @@ window.addEventListener('keydown', (e) => {
   keys.add(e.code);
   if (e.repeat) return;
   const p = state.players[me];
-  if (e.code === 'KeyQ' && state.phase === 'heist') {
+  if (e.code === 'KeyE' && byShop(p)) {
+    shop();
+    return;
+  }
+  if (e.code === 'KeyC') edges.cut = true;
+  if (e.code === 'KeyR') edges.scout = true;
+  if (e.code === 'KeyQ' && (state.phase === 'heist' || p.outside)) {
     $('atlas').hidden = !$('atlas').hidden;
     return;
   }
@@ -663,7 +811,11 @@ $('prev').onclick = () => pick(prefs.kind - 1);
 $('next').onclick = () => pick(prefs.kind + 1);
 $('help').onclick = () => manual();
 $('sound').onclick = () => setSound(!prefs.sound);
-$('solo').onclick = () => enter(newGame('solo', prefs.kind), 'solo');
+$('edition').onclick = () => {
+  afterHours = !afterHours;
+  $('edition').textContent = afterHours ? 'Mode · After Hours' : 'Mode · Classic interiors';
+};
+$('solo').onclick = () => enter(startSession('solo'), 'solo');
 $('host').onclick = () => connect();
 $('join').onclick = joinMenu;
 initTitle();
@@ -671,6 +823,7 @@ drawSky();
 resize();
 window.addEventListener('resize', resize);
 setSound(prefs.sound);
+sfx.music(prefs.sound && prefs.music);
 pick(prefs.kind);
 controls.pointerSpeed = prefs.sensitivity;
 kit.setDepth(prefs.pbr);

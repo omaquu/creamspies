@@ -37,6 +37,8 @@ function plan(id) {
   const factory = id === 1;
   const map = {
     id,
+    halfWidth: 32,
+    north: -62,
     name: factory ? 'Industrial Mega-Creamery' : 'Grand Dairy Mansion',
     prize: factory ? 'Platinum Cream Canister' : 'Golden Cream Bowl',
     areas: factory
@@ -55,7 +57,7 @@ function plan(id) {
     loot: [],
     lasers: [],
     presses: [],
-    entries: [point(-18, 5), point(18, 10), point(0, 9, 3.8)].map((e) => ({ ...e, yaw: 0 })),
+    entries: [point(-18, 5), point(18, 7.6), point(0, 9, 3.8)].map((e) => ({ ...e, yaw: 0 })),
     cameras: [],
     patrols: [],
     ratPaths: [],
@@ -68,7 +70,7 @@ function plan(id) {
   const vat = (x, z, r = 3.3) => block('vat', x, z, r, r, 4.35);
   const post = (x, z) => block('pillar', x, z, 1.2, 1.2, 8.8);
   const walk = (x, z, w, d) => block('walk', x, z, w, d, 3.8);
-  const vent = (x, z, d, base = 0) => block('vent', x, z, 2.7, d, base + 1.55, base);
+  const vent = (x, z, d, base = 0) => block('vent', x, z, 3.8, d, base + 1.55, base);
   const station = (id, label, x, z, y = 0) => map.stations.push({ id, label, ...point(x, z, y) });
   const camera = (x, z, yaw) => map.cameras.push({ x, z, yaw });
   const loot = (x, z, y = 0) =>
@@ -78,56 +80,53 @@ function plan(id) {
   const press = (x, z, w, phase, extra = false) => map.presses.push({ x, z, w, d: 1.86, phase, extra });
   // Every cross-wall spans the whole site; shutting a gate cannot leave a sliver of free space.
   function divide(z, holes) {
-    let edge = -24;
+    let edge = -map.halfWidth;
     for (const [id, x, w, label] of holes) {
       const end = x - w / 2;
       if (end > edge) wall((end + edge) / 2, z, end - edge, 0.62);
       map.doors.push({ id, x, z, w, d: 0.62, h: 8.85, label });
       edge = x + w / 2;
     }
-    if (edge < 24) wall((edge + 24) / 2, z, 24 - edge, 0.62);
+    if (edge < map.halfWidth) wall((edge + map.halfWidth) / 2, z, map.halfWidth - edge, 0.62);
   }
   block('table', 0, 18.45, 2.48, 2.48, 1.08);
   block('rack', -3.85, 18, 0.3, 3, 2.4);
   block('cage', 12, 9, 5, 4, 3.2);
   divide(-5, [
-    ['entry', 0, 5, factory ? 'VATS' : 'GALLERY'],
-    ['dock', 18, 4, 'SERVICE'],
+    ['entry', 0, 9, factory ? 'VATS' : 'GALLERY'],
+    ['dock', 18, 6.8, 'SERVICE'],
   ]);
   divide(-20, [
-    ['return', -19, 4, 'EXIT'],
-    ['security', 0, 5, 'SECURITY'],
-    ['express', 18, 4, 'EXPRESS'],
+    ['return', -19, 7, 'EXIT'],
+    ['security', 0, 9, 'SECURITY'],
+    ['express', 18, 6.8, 'EXPRESS'],
   ]);
   divide(-38, [
-    ['escape', -15, 4, 'EXIT'],
-    ['vault', 0, 5, 'VAULT'],
+    ['escape', -15, 7, 'EXIT'],
+    ['vault', 0, 9, 'VAULT'],
   ]);
   station('entry', 'Breach', -1.6, -3.35);
   station('security', factory ? 'Fuse box' : 'Brass lock', 1.65, -18.48);
   station('vault', factory ? 'Platinum' : 'Golden Cream', 0, -48, factory ? 3.8 : 0);
   // The sewer culvert, the freight entrance and the skylight converging on arrivals.
-  wall(-14, 4.9, 0.55, 13.2);
-  wall(-21.7, 2.7, 0.6, 12);
-  wall(-18.2, 8, 7.3, 0.5);
+  // The sewer mouth now sits in an open basin, not a three-wall closet.
+  crate(-13, 6);
   vent(-18, 1, 3.6);
   crate(-9, 2);
   crate(6, 5);
-  crate(21, 3);
+  crate(23, 3);
   crate(14, -0.4);
-  walk(0, 9, 5.6, 4);
+  walk(0, 9, 7.4, 4);
   vent(0, 3.9, 6.2, 3.8);
-  walk(0, -0.55, 4, 2.7);
+  walk(0, -0.55, 5.4, 2.7);
   if (factory) {
     vat(-8, 9);
-    vat(-6, -1);
-    vat(7, 0);
-    vat(13, 3.5);
+    vat(-9.8, -0.5);
+    vat(10, 1.8);
   } else {
-    for (const x of [-6.5, 6.5]) {
+    for (const x of [-8, 8]) {
       post(x, 10);
       post(x, -1);
-      post(x, 2);
     }
     block('shelf', -11, 9, 1.7, 4, 2.8);
   }
@@ -188,7 +187,7 @@ function plan(id) {
   );
   laser(-7, -2.85, 8, 0.35, false, 0.42);
   laser(18, 0.4, 6, 1.9, true);
-  press(18, 5.75, 5, 0.9, true);
+  press(18, 4.5, 5, 0.9, true);
   loot(-18, 1);
   loot(0, 4, 3.8);
   loot(18, 3);
@@ -196,18 +195,16 @@ function plan(id) {
   // A two-storey generator gallery. Without the claw, climb the stairs and crawl
   // the northbound service duct. The burglar who drops down can return by stairs.
   if (factory) {
-    block('stair', 12, -8.8, 3, 3.9, 3.8);
-    walk(12, -11.5, 3.3, 1.5);
+    block('stair', 12, -8.8, 4.6, 3.9, 3.8);
+    walk(12, -11.5, 4.6, 1.5);
     vent(12, -14.5, 4.5, 3.8);
     walk(12, -18.05, 5.5, 2.6);
     station('fuse', 'HV fuse', 12, -18, 3.8);
     block('generator', 7.9, -17.35, 2.4, 3.3, 3.5);
     block('generator', 20.8, -14, 2.6, 5.5, 3.45);
-    wall(5, -16, 0.6, 7.4);
-    wall(-5, -10, 0.6, 9.4);
-    for (const z of [-9, -16]) for (const x of [-14, -9]) vat(x, z);
-    crate(4, -9);
-    crate(-2.6, -14);
+    for (const z of [-8.4, -16.8]) for (const x of [-14, -7.5]) vat(x, z);
+    crate(5.5, -9);
+    crate(-5.4, -14);
     crate(16.2, -11.5);
     press(7.8, -9.6, 3.4, 0.15);
     press(15.8, -14.5, 3.3, 2.4, true);
@@ -228,22 +225,19 @@ function plan(id) {
     loot(-10, -12.5);
     loot(18, -12);
   } else {
-    // Butler's apartments open only onto the gallery, through the gap at -11.
-    wall(-8, -7, 0.6, 3.7);
-    wall(-8, -16.6, 0.6, 6.3);
-    block('bed', -20.6, -13.6, 3.3, 5.4, 1.36);
+    // A pair of columns frames the butler's suite without enclosing the gallery.
+    post(-9.5, -8.1);
+    post(-8, -16.9);
+    block('bed', -23.5, -13.6, 3.3, 5.4, 1.36);
     block('shelf', -12, -6.2, 6, 1.1, 3.8);
     block('shelf', -11, -18.9, 4, 1.25, 3.8);
     station('key', 'Brass key', -16.5, -16.8);
-    for (const x of [-4, 4]) {
-      post(x, -8.6);
-      post(x, -16.7);
-    }
-    crate(1, -12);
+    post(6, -16.6);
+    crate(5, -12);
     crate(10, -16);
     vent(12, -11, 6);
-    wall(8, -9, 4.8, 0.7);
-    block('shelf', 20.7, -13, 1.1, 10, 3.5);
+    post(8, -8);
+    block('shelf', 21.7, -13, 1.1, 6, 3.5);
     map.patrols.unshift([
       [-17, -9],
       [-17, -17.7],
@@ -275,13 +269,12 @@ function plan(id) {
     station('west', 'Relay A', -19.8, -34.9);
     station('east', 'Relay B', 20, -34.9);
     for (const s of [-1, 1]) {
-      wall(s * 10, -24, 0.72, 7.5);
-      wall(s * 10, -34.8, 0.72, 5.7);
-      vat(s * 6, -34);
+      // Offset the tanks to open diagonal paths toward both relays.
+      vat(s * 7.6, -35);
       vat(s * 15, -25.5);
       crate(s * 20, -28.3);
-      crate(s * 4, -26);
-      walk(s * 6, -24, 3, 6);
+      crate(s * 10, -25);
+      walk(s * 6, -24, 3.6, 6);
       laser(s * 10, -30, 4, s + 1.3, s < 0);
       press(s * 16, -31.3, 3.5, s + 0.4, s < 0);
       map.ratPaths.push([
@@ -298,21 +291,20 @@ function plan(id) {
       loot(s * 21, -23);
       loot(s * 6, -24, 3.8);
     }
-    block('stair', 0, -43, 3.9, 6, 3.8);
+    block('stair', 0, -43, 5.2, 6, 3.8);
     walk(0, -48.9, 8, 5.8);
     block('pedestal', 0, -48, 1.6, 1.6, 4.95, 3.8);
     vat(9, -44);
     vat(-9, -44);
-    vat(-10, -51);
+    vat(-12.4, -49);
     vat(10, -51);
     crate(-15, -48);
     crate(16, -43);
   } else {
     station('wires', 'Vault alarm', 16.5, -34.5);
-    wall(10, -24.3, 0.6, 8);
-    wall(10, -35, 0.6, 5.4);
-    wall(-10, -31.5, 0.6, 12.4);
-    wall(4.5, -28, 6, 0.68);
+    post(10, -25);
+    post(10, -35);
+    post(-10, -29);
     block('shelf', 21.5, -32, 1.4, 8, 3.4);
     crate(15, -28);
     crate(4, -34);
@@ -322,7 +314,7 @@ function plan(id) {
       post(x, -23);
       post(x, -36);
     }
-    walk(-16, -32, 3, 8);
+    walk(-16, -32, 4, 8);
     vent(-4, -25, 4.5);
     laser(10, -30.4, 4.5, 1.2);
     laser(15.7, -31.5, 5, 0.6, true);
@@ -381,6 +373,67 @@ function plan(id) {
   ]);
   loot(-6, -51);
   loot(13, -51);
+  // Each room has a climbable upper route in addition to the direct floor
+  // path. The inside edge overlooks the objective; the outside edge has loot.
+  // Stairs always rise northwards. A small overlap prevents a seam at the lip.
+  function balcony(side, start, end, reach, width = 4.4) {
+    const x = side * 26,
+      rise = 5.8,
+      z = start - rise;
+    block('stair', x, start - rise / 2, width, rise, 3.8);
+    walk(side * (29 - reach / 2), (end + z) / 2, reach, z - end + 0.04);
+    loot(x, end + 1.6, 3.8);
+  }
+  if (factory) {
+    balcony(1, 11.8, -1.7, 9);
+    balcony(-1, -6.8, -18.1, 13);
+    balcony(1, -21.6, -34.2, 12);
+    balcony(-1, -41, -54.4, 11);
+    // Turn the high deck into a wraparound escape route behind the canister.
+    walk(-10, -53.4, 16, 2.9);
+    walk(1, -53.3, 6, 3.2);
+    loot(-9, -53, 3.8);
+    vat(-25, 7, 4.6);
+    vat(-27, -0.8, 3.9);
+    vat(27, -9, 4);
+    vat(25, -16.3, 3.2);
+    vat(-27, -24.4, 3.8);
+    vat(-27, -34.8, 4.1);
+    vat(23, -51, 4.5);
+    vat(25, -43, 3.5);
+    crate(29, -30.8);
+    crate(-22, -15.8);
+    crate(-29, -52);
+    crate(16, -57);
+  } else {
+    balcony(-1, 11.8, -1.7, 9);
+    balcony(1, -6.8, -18.4, 12);
+    balcony(-1, -21.6, -33.5, 11);
+    balcony(1, -40.7, -54.4, 12);
+    // Cross the vault above the patrol by jumping the gaps in the gallery.
+    for (const x of [13, 5, -3, -11, -19]) walk(x, -52.2, 5.9, 4);
+    loot(5, -52.2, 3.8);
+    loot(-19, -52.2, 3.8);
+    for (const z of [-8, -17.4, -24, -35, -42, -52]) post(-27, z);
+    for (const z of [1, 11, -24, -34]) post(27, z);
+    block('shelf', -30, -13, 1.15, 9, 4.5);
+    block('shelf', 29, -29, 1.3, 12, 4.5);
+    crate(25, 2);
+    crate(-23, -24);
+    crate(-23, -45);
+  }
+  // A second line of cover and collectibles leads around the back of the safe.
+  for (const s of [-1, 1]) {
+    if (factory) vat(12 * s, -58, 3.4);
+    else post(s * 12, -58);
+    loot(s * 21, -58);
+  }
+  map.ratPaths.push([
+    [-19, -58],
+    [-2, -55],
+    [14, -57],
+    [7, -55],
+  ]);
   return map;
 }
 export const MAPS = [plan(0), plan(1)];

@@ -357,6 +357,22 @@
   margin-bottom: 0.6em;
   white-space: nowrap;
 }
+/* In the field the spy occupies the lower central third. Stack contextual
+   prompts above the crosshair, leaving the stealth meter under their paws. */
+#context:has(#gauge:not([hidden])) {
+  transform: none;
+  left: 0;
+  right: 0;
+  max-width: none;
+}
+#context:has(#gauge:not([hidden])) #interact:not(:empty) {
+  position: fixed;
+  top: 42%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: max-content;
+  max-width: 90vw;
+}
 kbd {
   border-radius: 5px;
   padding: 0.04em 0.42em 0.12em;
@@ -977,8 +993,8 @@ kbd {
 }
 #warning {
   left: 50%;
-  transform: translateX(-50%);
-  top: 64%;
+  transform: translate(-50%, -50%);
+  top: 32%;
   text-align: center;
   max-width: 78%;
 }
@@ -1155,9 +1171,83 @@ kbd {
     font-size: 0.71em;
   }
   #warning {
-    top: 53%;
+    top: 34%;
   }
   #toast {
-    top: 31%;
+    top: 23%;
+  }
+}
+#credit:not(:empty) {
+  top: calc(var(--pad) + clamp(133px, 20.8vh, 248px));
+  right: var(--pad);
+  color: #e4c28b;
+  font:
+    600 clamp(11px, 1.55vh, 20px) Consolas,
+    monospace;
+  text-shadow: 0 2px 3px #000;
+  letter-spacing: 0.045em;
+}
+#hud {
+  background: radial-gradient(ellipse at center, transparent 45%, #02050773);
+}
+#hud #mission,
+#hud .member,
+#hud #watch,
+#hud .slot,
+#hud #guide,
+#hud #risk,
+#hud #bearing,
+#hud #interact,
+#hud #warning {
+  border-radius: 1px;
+  box-shadow: none;
+  border-color: #ac937455;
+  background-color: #080e13db;
+}
+#hud #mission {
+  border-left: 2px solid #e6bb75;
+}
+#hud #guide {
+  letter-spacing: 0.05em;
+}
+#hud #warning:not(:empty) {
+  background: #772a20eb;
+}
+#panel {
+  background: #101a21f7;
+  border: 1px solid #af966a;
+  border-radius: 4px;
+  box-shadow: 0 20px 70px #0009;
+}
+#panel .purchase {
+  width: 100%;
+  margin: 0.65em 0;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0.45em;
+  padding: 1em;
+  background: #1a2934;
+  text-align: left;
+  border-left: 3px solid #c2965d;
+}
+.purchase b {
+  font: normal 1.3em var(--disp);
+  color: #f6cb8d;
+}
+.purchase span {
+  grid-row: 2;
+  text-transform: none;
+  font-weight: 400;
+}
+.purchase strong {
+  grid-row: 1/3;
+  grid-column: 2;
+  align-self: center;
+  color: #e5b879;
+}
+@media (max-width: 680px) {
+  #credit:not(:empty) {
+    top: 27%;
+    font-size: 10px;
   }
 }

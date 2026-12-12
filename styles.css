@@ -351,3 +351,140 @@ svg {
     transition: none !important;
   }
 }
+/* After Hours — ink, aged paper, sodium and vermilion */
+:root {
+  --gold: #edbf7d;
+  --cyan: #acc7c8;
+  --mint: #94d0c0;
+  --body: 'Segoe UI', sans-serif;
+}
+#sky {
+  filter: grayscale(0.82) brightness(0.66) contrast(1.16) sepia(0.17);
+}
+#title:before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(95deg, #080e14ef 2%, #070d12b0 28%, transparent 55%),
+    repeating-linear-gradient(169deg, #02050b15 0 4%, transparent 4.5% 10%);
+  mask-image: linear-gradient(100deg, #000 25%, transparent 76%);
+}
+#options {
+  top: 50%;
+  left: 26%;
+}
+#logo {
+  transform: none;
+  width: 89%;
+  filter: drop-shadow(0 6px 6px #0006);
+  margin-bottom: calc(var(--unit) * 4);
+}
+.actions {
+  transform: none;
+  width: 72%;
+  margin: 0;
+  gap: calc(1.4 * var(--unit));
+}
+#title .action,
+.panelbtn,
+.round {
+  box-shadow: none;
+  background: #0b141ce6;
+  border: 1px solid #b8ac947d;
+  color: #e5dac4;
+  border-radius: 2px;
+  text-shadow: none;
+}
+#title .action {
+  justify-content: flex-start;
+  padding: 0 12% 0 24%;
+  font: normal max(17px, calc(var(--unit) * 2.97)) var(--disp);
+  height: max(40px, calc(var(--unit) * 7));
+  letter-spacing: 0.085em;
+}
+#title .action .ico,
+.round .ico {
+  color: inherit;
+  filter: none;
+}
+#title .action.gold,
+.panelbtn.gold {
+  background: #e2bf83;
+  border-color: #ffe8b6;
+  color: #11171c;
+  text-shadow: none;
+  box-shadow: none;
+}
+#title .action:after {
+  content: '›';
+  display: block;
+  position: absolute;
+  inset: auto 8% auto auto;
+  background: transparent;
+  width: auto;
+  height: auto;
+  font-family: Georgia, serif;
+}
+#edition,
+#help {
+  margin-top: calc(2.5 * var(--unit));
+  font:
+    600 max(11px, calc(1.83 * var(--unit))) Consolas,
+    monospace;
+  letter-spacing: 0.1em;
+  color: #e5d3b1;
+  text-shadow: none;
+  padding: 0.25em 0.6em;
+}
+#edition {
+  border-bottom: 1px solid #d5aa6655;
+}
+#help {
+  margin-top: 0.7em;
+  color: #a6babb;
+}
+#agents {
+  background: #0b141cf0;
+  border: 1px solid #c5ac7866;
+  padding: 1.6vmin 2vmin;
+  transform: translate(-50%, -50%);
+  border-radius: 1px;
+  box-shadow: none;
+}
+#agents #name {
+  color: #f3e7d0;
+  -webkit-text-stroke: 0;
+  text-shadow: none;
+  letter-spacing: 0.09em;
+  font-size: clamp(17px, 3.8vmin, 40px);
+}
+#pips i.active {
+  background: #e4ba78;
+}
+#game {
+  filter: saturate(0.67) contrast(1.055);
+}
+@media (max-aspect-ratio: 3/4) {
+  #options {
+    top: auto;
+    bottom: 1%;
+    left: 0;
+  }
+  #logo {
+    width: min(51vw, 32vh);
+  }
+  #title .action {
+    height: max(38px, 6.1vh);
+  }
+  #agents {
+    top: 59%;
+  }
+  #help,
+  #edition {
+    margin-top: 1vh;
+  }
+  .actions {
+    gap: 0.85vh;
+  }
+}

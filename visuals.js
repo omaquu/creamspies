@@ -1,5 +1,6 @@
 import * as T from 'three';
-import { createActor, createRat, createDrone } from './actors.js';
+import { createActor, createRat, createDrone, strideLength } from './actors.js';
+import { districtPlan } from './street.js';
 import { tools } from './proceduralModels.js';
 import { rng, paint } from './proceduralTextures.js';
 const V = T.Vector3,
@@ -100,7 +101,7 @@ export function visuals(scene, kit, layout) {
       0
     );
     name.scale.set(1.43, 0.36, 1);
-    return { root, actor, shade, carton, kind, name };
+    return { root, actor, shade, carton, kind, name, motion: {} };
   }
   // The number of shadow-casting lights is part of Three's program key. Keep it
   // fixed even in the lobby; dormant slots skip shadow renders entirely.
@@ -239,6 +240,89 @@ export function visuals(scene, kit, layout) {
     const alpha = 1 - Math.exp(-dt * (local ? 39 : 19));
     root.position.lerp(tmp, snap ? 1 : alpha);
     root.rotation.y += ang(root.rotation.y, Math.PI - p.yaw) * (snap || local ? 1 : alpha);
+    return snap;
+  }
+  // State belongs to the displayed player, not the simulation. Advance a
+  // shared footfall clock by rendered travel (also works on interpolated peers).
+  function animate(view, p, st, dt, t, aim, snap) {
+    const { actor, root, name, shade } = view;
+    const m = view.motion;
+    const dx = root.position.x - m.x, dz = root.position.z - m.z;
+    const distance = snap ? 0 : Math.hypot(dx, dz);
+    const vy = p.vy || 0;
+    const airborne = !p.climbing && !p.rope && !p.zip && (p.outside && p.grounded === false ||
+      Math.abs(vy) > 0.01 || (!snap && m.vy > 0 && p.y > m.y));
+    const blend = (from, to, rate = 15) => snap ? to : T.MathUtils.damp(from, to, rate, dt);
+    if (snap) {
+      m.cycle = m.turn = m.land = m.accel = m.speed = 0;
+      m.climbCycle = m.impact = m.recovery = 0;
+      m.dirZ = 1;
+      m.dirX = 0;
+      m.sink = +!!p.crouch;
+    }
+    const speed = blend(m.speed, +(!!p.moving && !p.climbing && !p.zip), 11);
+    m.accel = blend(m.accel, snap || !dt ? 0 : (speed - m.speed) / (dt * 8));
+    m.speed = speed;
+    m.moving = blend(m.moving, +(!!p.moving && !p.climbing && !p.zip), 18);
+    // Ease both ends of a change in posture, but never stick through a vent.
+    m.sink = p.inVent ? 1 : T.MathUtils.clamp(m.sink + dt * (p.crouch ? 4 : -4), 0, 1);
+    m.crouch = T.MathUtils.smoothstep(m.sink, 0, 1);
+    m.rope = blend(m.rope, +!!p.rope);
+    m.climbing = blend(m.climbing, +!!p.climbing);
+    m.shadow = blend(m.shadow, +!!p.shadow);
+    m.hack = blend(m.hack, +(p.hack > 0));
+    m.scout = blend(m.scout, +(p.scout > 0));
+    m.aim = blend(m.aim, +aim, 23);
+    m.jump = blend(m.jump, +airborne, airborne ? 21 : 47);
+    if (!snap && m.flying && !airborne) {
+      m.impact = T.MathUtils.clamp(-m.vy / 7, 0, 1);
+      m.recovery = 0;
+    }
+    if (airborne) m.impact = 0;
+    // Smooth compression peaking just after impact, followed by a slower rebound.
+    m.recovery += dt * 17;
+    m.land = m.impact * m.recovery * Math.exp(1 - m.recovery);
+    m.flying = airborne;
+    m.vy = vy;
+    if (p.climbing && !snap) m.climbCycle += (root.position.y - m.y) / 1.2;
+    if (!airborne && !p.climbing && !p.zip) m.cycle += distance / strideLength(m.crouch, m.rope);
+    if (distance > 0.00001) {
+      const direction = Math.atan2(dx, dz) - root.rotation.y;
+      m.dirZ = blend(m.dirZ, Math.cos(direction), 19);
+      m.dirX = blend(m.dirX, Math.sin(direction), 19);
+    }
+    let turn = Math.atan2(m.dirX, Math.abs(m.dirZ) + 0.02) * (m.dirZ < -0.12 ? -1 : 1) * speed;
+    let approach = 0;
+    if (p.rope) turn = Math.round(root.rotation.y / Math.PI) * Math.PI - root.rotation.y;
+    if (p.climbing && Number.isInteger(p.wall)) {
+      const wall = districtPlan(st.map, st.route).blocks[p.wall];
+      if (wall) {
+        const x = wall.x - p.x, z = wall.z - p.z;
+        // The collision shell accepts a range of grab distances. Place only
+        // the rendered body at arm's length from the closest face.
+        const side = Math.abs(x) - wall.w / 2, end = Math.abs(z) - wall.d / 2;
+        approach = Math.max(side, end) - 0.45;
+        turn = (side > end ?
+          Math.sign(x) * Math.PI / 2 : z < 0 ? Math.PI : 0) - root.rotation.y;
+      }
+    }
+    if (!snap && (p.climbing || p.rope)) m.turn += ang(root.rotation.y, m.lastYaw);
+    m.lastYaw = root.rotation.y;
+    m.turn += ang(m.turn, turn) * blend(0, 1, 16);
+    m.approach = blend(m.approach, approach, 22);
+    actor.position.set(Math.sin(m.turn) * m.approach, 0, Math.cos(m.turn) * m.approach);
+    actor.rotation.y = m.turn;
+    m.forward = m.dirZ * Math.cos(m.turn) + m.dirX * Math.sin(m.turn);
+    m.sideways = T.MathUtils.clamp(m.dirX * Math.cos(m.turn) - m.dirZ * Math.sin(m.turn), -0.34, 0.34);
+    m.look = -0.58 * Math.sin(m.turn) * (1 - m.climbing);
+    m.x = root.position.x;
+    m.y = root.position.y;
+    m.z = root.position.z;
+    m.voice = p.voice;
+    name.position.y = 2.43 - 0.98 * m.crouch;
+    shade.visible = !p.zip && !p.rope && !p.climbing && !airborne;
+    shade.scale.y = 1 + m.crouch * 0.48;
+    actor.userData.pose(t, m);
   }
   function makeEffect(kind) {
     const g = group(scene),
@@ -349,6 +433,10 @@ export function visuals(scene, kit, layout) {
     pool[obj.kind].push(obj);
   }
   function update(st, me, dt, t, crew, showSelf, yaw) {
+    const viewer = st.players[me];
+    const outside = !!viewer?.outside;
+    // Effects belong to their launch scene, not their owner's current scene.
+    const effects = st.effects.filter((e) => !!e.outside === outside);
     for (const [id, v] of players)
       if (st.players[id]?.kind !== v.kind) {
         v.root.visible = false;
@@ -364,31 +452,23 @@ export function visuals(scene, kit, layout) {
         v.crew = null;
       }
       const view = players.get(p.id);
-      const { root, actor, carton, name, shade } = view;
+      const { root, actor, carton, name } = view;
       if (!local && crew && crew !== view.crew) {
         crew.attach(p.id, root);
         view.crew = crew;
       }
-      follow(root, local ? { ...p, yaw } : p, dt, local);
+      const snap = follow(root, p.jailed ? { ...p, yaw: 0 } : local ? { ...p, yaw } : p, dt, local);
       if (local) root.position.set(p.x, p.y, p.z);
-      root.visible = showSelf || !local;
+      root.visible = local ? showSelf : !!p.outside === outside;
       carton.visible = !!p.box;
       const wobble = p.box && p.moving ? Math.sin(t * 12) : 0;
       carton.rotation.z = 0.087 * wobble;
       carton.position.y = 0.069 * Math.abs(wobble);
       actor.visible = !p.box;
       name.visible = !local;
-      name.position.y = p.crouch ? 1.57 : 2.43;
-      shade.visible = p.y < 0.14;
-      actor.userData.pose(t, {
-        moving: p.moving,
-        voice: p.voice,
-        crouch: p.crouch,
-        jump: p.y > 0.18 && Math.abs(p.vy || 0) > 0.12,
-        aim: st.effects.some((e) => e.owner === p.id && e.kind !== 3 && e.age < 0.42),
-      });
+      animate(view, p, st, dt, t, effects.some((e) => e.owner === p.id && e.kind !== 3 && e.age < 0.42), snap);
     }
-    const tracks = st.tracks || [];
+    const tracks = outside ? [] : st.tracks || [];
     for (let i = tracks.length; i < prints.length; i++) prints[i].visible = false;
     tracks.forEach((p, i) => {
       const print = (prints[i] ??= pawprint());
@@ -397,8 +477,9 @@ export function visuals(scene, kit, layout) {
       print.rotation.set(-Math.PI / 2, -p.yaw, 0, 'YXZ');
       print.material.opacity = 0.82 * Math.min(1, p.life);
     });
-    trim(drones, st.drones?.length || 0);
-    st.drones?.forEach((d, i) => {
+    const dronesHere = outside ? [] : st.drones || [];
+    trim(drones, dronesHere.length);
+    dronesHere.forEach((d, i) => {
       const { root, pose, cone, footprint, scan, flare } = (drones[i] ??= drone());
       root.visible = true;
       follow(root, d, dt, false);
@@ -410,8 +491,9 @@ export function visuals(scene, kit, layout) {
       footprint.position.y = 0.037 - root.position.y;
       scan.scale.setScalar(0.05 + 0.95 * ((t * 0.67) % 1));
     });
-    trim(rats, st.rats?.length || 0);
-    st.rats?.forEach((r, i) => {
+    const ratsHere = outside ? [] : st.rats || [];
+    trim(rats, ratsHere.length);
+    ratsHere.forEach((r, i) => {
       const { root, pose, call } = (rats[i] ??= rat());
       root.visible = true;
       follow(root, r, dt, false);
@@ -420,10 +502,10 @@ export function visuals(scene, kit, layout) {
       call.material.rotation = 0.15 * Math.sin(t * 12);
       pose(t + i, call.visible);
     });
-    trim(dogs, st.guards.length);
-    const viewer = st.players[me];
+    const guardsHere = outside ? [] : st.guards || [];
+    trim(dogs, guardsHere.length);
     bright.length = 0;
-    st.guards.forEach((g, i) => {
+    guardsHere.forEach((g, i) => {
       const { root, lamp, yarn, actor, mark } = dogs[i] ?? (dogs[i] = dog());
       root.visible = true;
       follow(root, g, dt, false);
@@ -477,18 +559,19 @@ export function visuals(scene, kit, layout) {
     });
     lightNearest();
     for (const [key, obj] of active)
-      if (!st.effects.some((e) => e.id === key && e.kind === obj.kind)) {
+      if (!effects.some((e) => e.id === key && e.kind === obj.kind)) {
         hide(obj);
         active.delete(key);
       }
-    for (const e of st.effects) {
+    for (const e of effects) {
       if (!active.has(e.id)) active.set(e.id, pool[e.kind].pop() || makeEffect(e.kind));
       const { g, line, orb, fog } = active.get(e.id),
         user = players.get(e.owner);
       g.visible = true;
       g.position.set(e.x, Math.max(0.026, e.y || 0), e.z);
       g.scale.setScalar(Math.min(1, Math.max(0.02, e.life * 5)));
-      if (line && user) {
+      if (line) line.visible = false;
+      if (line && user && !!st.players[e.owner]?.outside === outside) {
         line.visible = true;
         (user.actor.userData.hand || user.actor).getWorldPosition(pt);
         tmp.subVectors(g.position, pt);

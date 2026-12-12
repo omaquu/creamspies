@@ -70,14 +70,19 @@ try {
   await p.click('#launch');
   await p.waitForSelector('#modal', { state: 'hidden', timeout: 3000 });
   await p.waitForTimeout(700);
-  assert.match(await p.innerText('#objective'), /breach/i);
+  assert.match(await p.innerText('#objective'), /fire escape/i);
   await shot('exit');
+  // Move down the street and sneak past the van.
+  await p.keyboard.down('d');
+  await p.waitForTimeout(740);
+  await p.keyboard.up('d');
   await p.keyboard.down('Shift');
   await p.keyboard.down('w');
   await p.waitForTimeout(1230);
   await p.keyboard.up('Shift');
   await p.keyboard.up('w');
   await shot('heist');
+  assert.ok(await p.isHidden('#jail'));
   console.log('On screen:', await p.locator('#hud').innerText());
   await p.keyboard.press('2');
   await p.mouse.click(555, 365);
