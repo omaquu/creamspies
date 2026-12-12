@@ -1,0 +1,70 @@
+# Cream Spies · Midnight Contracts
+
+A procedural, desktop 3D stealth game for one to three agents. Take a job as Roxie, Agent Tux or Ginger. Vote on the breach, split the crew across the facility and get everyone back to the milk truck before the shutters lock.
+
+## Play
+
+**No installation:** download [the standalone HTML](dist/Cream%20Spies.html) using GitHub’s **Download raw file** button. Open the saved file in a recent Chrome or Edge with WebGL 2 and hardware acceleration. Solo play works offline. If your viewer blocks audio or mouse capture, open it in a normal desktop browser window.
+
+**Modular source**: run one of these from the project root.
+
+```sh
+python -m http.server 8762 --bind 127.0.0.1
+# Open http://127.0.0.1:8762
+```
+
+```sh
+npm ci
+npx vite
+```
+
+The static server uses the pinned Three.js and PeerJS CDN import map; the npm route uses local dependencies. Node 22+ is recommended. `npm run build` recreates the portable HTML, including dependency license notices. No models, bitmaps, samples, fonts, or level assets need downloading. The [optional PBR hook](assets/pbr/README.md) accepts height and normal maps exported locally. Without them the game uses generated canvas textures; two 404s during a static-server run are harmless.
+
+## Before you leave the truck
+
+1. Choose an agent. For co-op the host shares the four-letter code shown inside the truck. Friends open their own copy and join before departure. Use a private channel for the code.
+2. Use **Tab** to pick exactly three gadgets. Deselect to free a slot. The default loadout is playable on either mission without a grappling claw.
+3. Each player presses **E** near the table. The host chooses a contract. Vote using the pins or route cards, then **Ready up**. Everyone must be ready. A tie goes to the host’s vote. Changing the contract clears all votes.
+4. The host presses **Launch**. Follow the gold bearing and use **Q** to check the live plan. Gold marks active goals, green means an open door, coral a closed one. The local radar turns with your camera, the full plan stays north-up.
+
+| Approach | Gain | Cost |
+| --- | --- | --- |
+| Bathroom window / sewer · ×1.10 | Enter beyond most of the yard patrol | Double footstep noise and wet tracks for 180 seconds; extra rats |
+| Garage / loading dock · ×1.35 | Breach the service passage and use the side security entrance | Double laser and press count; helmets resist frontal distractions |
+| Rooftop skylight · ×1.25 | High vantage and an overhead duct | Noisy rusted grates and aerial searchlights |
+
+**Grand Dairy Mansion.** Breach the gallery, fetch the Master Brass Key in the Head Butler’s quarters and unlock Security. Match the four live input symbols to the sockets in the east wing. The completed circuit opens the underground creamery with the Golden Cream Bowl.
+
+**Industrial Mega-Creamery.** Enter the vats floor. Use the east stairs and crawl through the overhead duct to the Generator Room for the High-Voltage Fuse. Insert it, then trip the two relays in opposite wings. These work sequentially in solo or simultaneously with friends. Take the central stairs to the suspended Platinum Cream Canister.
+
+Once the prize is gone, the central gate closes. Follow the west exits, dodge machinery and return to the truck. No one gets left behind. A free agent inside closes the doors with E once everyone is aboard.
+
+## Controls
+
+| Input | Action |
+| --- | --- |
+| WASD, mouse | Run relative to the camera and look. Click the scene to capture the mouse; arrows or right-drag also work. |
+| Shift or Ctrl | Sneak. Hold it to enter a duct and crawl slowly. Look down over a grate. Freeze when a guard looks up. |
+| Space | Jump low sweeps and vault crates. Crouch under high sweeps. Wait for warned presses to retract. |
+| E / hold E | Interact / pick the front lock of the Pound for two seconds to free a teammate. |
+| Q | Show or hide the live floor plan. Play continues. |
+| Tab | Gadget rack in the truck. E beside the rack also works. |
+| 1–3, then left click or F | Use the selected gadget at the reticle. On the wiring panel use 1–4 or click a socket. |
+| M | Toggle your microphone in co-op. Loud speech can attract guards and rats. |
+| Esc | Close a panel or open settings. Only solo pauses. |
+
+The eight gadget choices are the sleep dart, box, laser pointer, yarn bomb, cream canister, EMP hairball, squeaky mouse and grappling claw. The sleep effect requires a calm bulldog approached from the rear; a failed attempt triggers pursuit. A moving box gives you away. EMP temporarily cuts nearby electronic hazards, not mechanical presses or locked objective doors. The high decks, their pipes and upper vent entrances are grapple points.
+
+**Capture.** Stop the needle in green with Space. A miss jams your lock, so a friend must rescue you. All players caged together ends a co-op run; a solo player has a 12-second last chance. The host controls restart.
+
+**Score.** Main loot 1,000, each cheese or milk 200, no captures 500, plus ten points per remaining second on the extraction clock. The route multiplier applies to the whole sum. S starts at 2,900, A at 2,200 and B at 1,550.
+
+## Network & privacy
+
+The host owns simulation, AI and outcomes at a fixed 60 Hz. Peers exchange input and snapshots at a target 20 Hz and interpolate remote actors. Keep the host tab active. PeerJS Cloud brokers the initial connection; no custom gameplay server is needed. Internet and compatible WebRTC connectivity are required for co-op. Direct connections may reveal network addresses. Use trusted peers. Restrictive networks may require a relay.
+
+Voice is opt-in. The mic stream goes to crew members using WebRTC, and a loudness value goes to gameplay. There is no game-side voice recording. M or leaving the room stops your microphone. Muting effects is separate. Use headphones and a secure context such as localhost or HTTPS for voice.
+
+## Development
+
+`maps.js` defines both sites. `campaign.js` handles voting, gates, hazards, wiring and scoring. `gameLogic.js`, `security.js` and `gadgets.js` advance world state. Scene generation is separate from movement, camera, shaders, voice and Foley. `main.js` connects the game to browser input. See [QA.md](QA.md) for reproduction steps and verification scope.

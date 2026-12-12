@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#071a30"><title>Cream Spies — Midnight Contracts</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cpath fill='%23ff98ae' d='M4 3L24 15H40L60 3V42Q32 78 4 42Z'/%3E%3Ccircle cx='19' cy='33' r='6'/%3E%3Ccircle cx='45' cy='33' r='6'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="./styles.css"><link rel="stylesheet" href="./hud.css">
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/","peerjs":"https://cdn.jsdelivr.net/npm/peerjs@1.5.4/+esm"}}</script>
+</head>
+<body>
+<canvas id="sky" aria-hidden="true"></canvas><canvas id="game" aria-label="Cream Spies 3D game"></canvas>
+<main id="title">
+ <section id="options">
+  <div id="logo" role="img" aria-label="Cream Spies"></div>
+  <div class="actions">
+   <button id="solo" class="action gold" data-icon="play">Play Solo</button>
+   <button id="host" class="action" data-icon="crew">Host Game</button>
+   <button id="join" class="action" data-icon="door">Join Game</button>
+  </div>
+  <button id="help" data-icon="book">How to play</button>
+ </section>
+ <section id="agents" aria-label="Choose your agent">
+  <button id="prev" class="round" data-icon="left" aria-label="Previous agent"></button>
+  <div><strong id="name">Roxie</strong><div id="pips"></div></div>
+  <button id="next" class="round" data-icon="right" aria-label="Next agent"></button>
+ </section>
+</main>
+<aside id="top"><button id="sound" class="round" data-icon="sound" aria-label="Sound"></button><button id="settings" class="round" data-icon="gear" aria-label="Settings"></button></aside>
+<section id="hud" hidden>
+ <div id="team"></div><div id="mission"><small id="area"></small><b id="objective"></b><span id="hint"></span></div>
+ <div id="bearing"></div><div id="risk"></div><div id="warning"></div>
+ <div id="watch"></div><div id="room"></div><div id="aim"></div>
+ <canvas id="radar" width="360" height="360"></canvas>
+ <div id="context"><div id="interact"></div><div id="gauge"><svg viewBox="0 0 220 66"><path d="M10 58Q110 -35 210 58" stroke="#061728" stroke-width="19"/><path d="M10 58Q110 -35 210 58" stroke="#455568" stroke-width="11"/><path id="meter" d="M10 58Q110 -35 210 58" stroke-width="11" pathLength="100" stroke-dasharray="100 100"/></svg><div id="stealth"></div></div></div>
+ <div id="belt"></div><div id="jail" hidden></div><div id="guide"></div>
+ <div id="atlas" hidden><canvas id="floorplan" width="540" height="790"></canvas><div>Q · Close map</div></div>
+</section>
+<div id="modal" hidden><section id="panel" role="dialog" aria-modal="true"></section></div>
+<output id="toast" aria-live="polite"></output><div id="boot">Packing the milk truck…</div>
+<script>window.addEventListener('error',function(e){const b=document.getElementById('boot');if(b&&!b.hidden)b.textContent='Could not load the game. Try the standalone HTML in Chrome with WebGL 2 enabled.'},true)</script>
+<script type="module" id="source-boot">
+// Some local HTTP/1.0 servers refuse a burst of simultaneous module requests.
+// Warm the module cache in small groups before evaluating the entry point.
+try {
+  await Promise.all([import('./maps.js'), import('./icons.js'), import('./proceduralTextures.js')]);
+  await Promise.all([import('./campaign.js'), import('./security.js'), import('./gadgets.js')]);
+  await Promise.all([import('./gameLogic.js'), import('./briefing.js'), import('./navigation.js')]);
+  await Promise.all([import('./actors.js'), import('./scenery.js'), import('./shaders.js')]);
+  await Promise.all([import('./proceduralModels.js'), import('./celShading.js'), import('./networkVoip.js')]);
+  await Promise.all([import('./visuals.js'), import('./stage.js'), import('./orbit.js')]);
+  await Promise.all([import('./proceduralAudio.js'), import('./snapshots.js'), import('./title.js')]);
+  await import('./main.js');
+} catch (error) {
+  console.error(error);
+  const boot = document.getElementById('boot');
+  const fallback = document.createElement('a');
+  fallback.href = './dist/Cream%20Spies.html' + location.search;
+  fallback.textContent = 'Open the self-contained game';
+  fallback.style.color = '#ffd36e';
+  fallback.style.pointerEvents = 'auto';
+  boot.replaceChildren('Source modules unavailable. ', fallback);
+}
+</script>
+</body></html>

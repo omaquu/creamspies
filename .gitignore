@@ -1,0 +1,9 @@
+node_modules/
+dist/*
+!dist/Cream Spies.html
+*.log
+.env*
+tests/__pycache__/
+.vite/
+assets/pbr/*.png
+.DS_Store
