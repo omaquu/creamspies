@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { newGame, addPlayer, step } from '../gameLogic.js';
 import { validSnapshot } from '../snapshots.js';
-const h = 'cream-spies-after-v4-XXXX',
+const h = 'cream-spies-night-v5-XXXX',
   peer = 'cs-ABCDEFGHIJKLMNOP';
 test('reject invalid district progress, remote patrol gates and non-finite drone state', () => {
   const s = newGame(h, 0, true);
@@ -76,4 +76,26 @@ test('invalid remote display, roster and equipment fields never reach UI or voic
       validSnapshot({ ...s, players: { ...s.players, [peer]: { ...s.players[peer], ...field } } }, peer, h),
       false
     );
+});
+test('new room and escape snapshots rejected before the renderer can dereference forged actors', () => {
+  const s = newGame(h, 0, true, true);
+  addPlayer(s, peer);
+  for (const i of [{ use: true }, { map: 0 }, { vote: 0, ready: true }, { launch: true }])
+    step(s, { [h]: i, [peer]: i });
+  assert.ok(validSnapshot(s, peer, h));
+  for (const delta of [
+    { wing: null },
+    { cart: {} },
+    { wing: { ...s.wing, staff: [null] } },
+    { wing: { ...s.wing, dogs: [{ x: NaN }] } },
+  ])
+    assert.equal(validSnapshot({ ...s, ...delta }, peer, h), false);
+});
+test('legacy lobbies cannot trigger a trolley or interiors via extraneous fields', () => {
+  const s = newGame(h);
+  addPlayer(s, peer);
+  assert.ok(validSnapshot(s, peer, h));
+  assert.ok(!validSnapshot({ ...s, cart: {} }, peer, h));
+  s.players[peer].back = true;
+  assert.ok(!validSnapshot(s, peer, h));
 });

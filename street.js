@@ -1,4 +1,5 @@
 // Lantern Row • collision, economy and traversal. Coordinates are also consumed by the artist and radar.
+import { spring, flight } from './leap.js';
 export const vendor = { x: -6, z: 76 },
   van = { x: 0, z: 79.4 };
 export const SKILLS = [
@@ -155,7 +156,7 @@ export function scout(s, p, i, dt, emit) {
     cos = Math.cos(p.yaw),
     v = dt * 7;
   p.eyeX = clamp(p.eyeX + (cos * a + sin * b) * v, -31, 31);
-  p.eyeZ = clamp(p.eyeZ + (sin * a - cos * b) * v, p.outside ? 28 : -61, p.outside ? 91 : 13);
+  p.eyeZ = clamp(p.eyeZ + (sin * a - cos * b) * v, p.outside ? 28 : s.job ? -125 : -61, p.outside ? 91 : 13);
   p.scout = Math.max(0, p.scout - dt);
   p.moving = false;
   p.hack = 0;
@@ -208,6 +209,8 @@ export function streetMove(s, p, i, dt, emit) {
     }
     return;
   }
+  spring(s, p, i, dt, emit, p.grounded);
+  p.crouch ||= !!(p.pounce || p.windup);
   if (i.jump && !p.crouch) {
     if (p.grounded || p.rope || p.coyote > 0) {
       p.vy = 7.7;
@@ -222,8 +225,7 @@ export function streetMove(s, p, i, dt, emit) {
     sn = Math.sin(p.yaw),
     cs = Math.cos(p.yaw),
     speed = (dt * (p.rope ? 3.15 : p.crouch ? 1.85 : p.vy ? 5.55 : 4.85)) / Math.max(1, Math.hypot(u, v));
-  const dx = (cs * u + sn * v) * speed,
-    dz = (sn * u - cs * v) * speed;
+  const [dx, dz] = flight(p, (cs * u + sn * v) * speed, (sn * u - cs * v) * speed, dt);
   const pass = (x, z) =>
     Math.abs(x) < 33.55 &&
     z < 91.5 &&
@@ -260,6 +262,7 @@ export function streetMove(s, p, i, dt, emit) {
   p.rope = catchWire;
   p.grounded = y <= floor;
   if (p.grounded) {
+    p.pounce = false;
     if (p.vy < -3) emit(s, 'land', p.id);
     p.coyote = 0.09;
     p.airJump = false;

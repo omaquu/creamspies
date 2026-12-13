@@ -21,7 +21,7 @@ test('title works at wide and compact sizes without overlapping the operator', a
     await page.setContent((await readFile('index.html', 'utf8')).replace(/<script[\s\S]*?<\/script>/g, ''));
     await page.addStyleTag({ path: 'styles.css' });
     await page.addScriptTag({ content: bundle.outputFiles[0].text });
-    assert.match(await page.innerText('#logo'), /AFTER HOURS/i);
+    assert.match(await page.innerText('#logo'), /NIGHT SHIFT/i);
     assert.ok(await page.isVisible('#edition'));
     for (let [width, height] of [
       [1440, 860],

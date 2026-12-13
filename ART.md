@@ -1,3 +1,9 @@
+# Night Shift — two route studies
+
+The opera shifts from warm boxes across a flying set to the wings, dressing rooms, pastry kitchen and a trolley run. The express alternates between rooftops and furnished cars. The soloist’s mouth and Web Audio use one phrase clock. Gold marks landings, cyan a second operator, red optional photographic evidence. The motion and collision plans share the same platform list. Vesper has a dedicated articulated toon rig, with hat, brows, whiskers, lapels and a paw gesture tied to successful purchases.
+
+Design reading: [Sucker Punch’s retrospective](https://blog.playstation.com/2022/09/23/sly-cooper-celebrates-20-years-today/) discusses physical level prototypes, iterative layout and giving instructions through character exchanges. [Dev Madan’s interview](https://gamecritics.com/brad-gallaway/interview-dev-madan/) describes staging landmarks, cover and interactable scenery. Both case files, characters, scenery and mechanics here are original work.
+
 # Night shift at the dairy
 
 Art direction: a playable comic, not pixel or mesh reconstruction. The five references are scenes depicting different setups, not orthographic object views. Their strong reads are blue industrial steel, warm task lights, red security lines, creamy typography, a pink feline silhouette with a tan muzzle, goggles and expressive tail. Invent the reverse views and proportions anew. No image sampling, imported meshes, fonts or audio. A playful warm/cool split and a compact angled ink UI. Command/Inspect surface: title is also an agent picker, then an in-world mission and a quick-use HUD.

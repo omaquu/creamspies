@@ -881,7 +881,12 @@ function bend(mid, a, b, radius, x, y, z) {
   pole.set(x, y, z).addScaledVector(delta, -pole.dot(delta)).normalize();
   mid.lerpVectors(a, b, 0.5).addScaledVector(pole, offset);
 }
-const { lerp, clamp } = THREE.MathUtils;
+const { lerp, smoothstep } = THREE.MathUtils;
+// Interpolate rig-space targets, not the solved bones. Every frame can be
+// sampled independently, including a network correction straight to descent.
+function arc(m, launch, apex, catchPose) {
+  return lerp(lerp(launch, apex, m.gather), catchPose, m.brace);
+}
 export function strideLength(low, rope) {
   return lerp(lerp(1.72, 1, low), 1.24, rope);
 }
@@ -993,7 +998,7 @@ function leg(add, rig, s, palette, bulk, kind) {
   const ankle = new V(),
     knee = new V(),
     hip = new V();
-  const footstep = new V();
+  const footstep = new V(), trail = new V();
   return (pelvis, m) => {
     const { hero, low, gait, cycle, air, walk, phase, forward, sideways } = m;
     hip.set(s * 0.102 * bulk, 0, 0).applyQuaternion(pelvis.quaternion).add(pelvis.position);
@@ -1009,10 +1014,8 @@ function leg(add, rig, s, palette, bulk, kind) {
         footstep.y * gait,
         -0.607 * low + s * (1 - gait) * 0.072 + shift * forward
       );
-      const { rope, climbing, pull, tuck } = m;
+      const { rope, climbing, pull } = m;
       foot.position.x = lerp(foot.position.x, s * (0.023 + footstep.y * 0.48), rope);
-      foot.position.y = lerp(foot.position.y, (0.215 + s * 0.09) * tuck, air);
-      foot.position.z = lerp(foot.position.z, (-0.116 + s * 0.234) * tuck, air);
       foot.position.y = lerp(foot.position.y, 0.25 - s * 0.194 * pull, climbing);
       foot.position.z = lerp(foot.position.z, 0.165 + s * 0.074 * sin(m.ladder), climbing);
     }
@@ -1020,6 +1023,27 @@ function leg(add, rig, s, palette, bulk, kind) {
       s * (hero ? 0.42 : 0.15 - low * 0.08) * (1 - m.rope), 0);
     ankle.copy(foot.position);
     ankle.y += 0.145;
+    if (air) {
+      // Kick off the trailing toe; the opposite knee leads the gather.
+      footstep.set(hip.x + s * arc(m, 0.06, 0.137, 0.087),
+        hip.y - arc(m, 0.523 - s * 0.092, 0.234 - s * 0.046, 0.616 - s * 0.022),
+        hip.z + arc(m, -0.132 + s * 0.265, -0.067 + s * 0.164, 0.019 + s * 0.106));
+      let pitch = arc(m, 0.46 - s * 0.21, 0.59 - s * 0.19, 0.075 - s * 0.056);
+      if (low) {
+        // A drop keeps the feet under the belly. A pounce pushes both hocks
+        // back together and trails the toes until the forelegs turn down.
+        const { pounce } = m;
+        const drop = lerp(0.247, arc(m, 0.265, 0.115, 0.321), pounce);
+        const kick = lerp(0.204, arc(m, 0.655, 0.725, 0.125), pounce);
+        trail.set(hip.x + s * 0.067, hip.y - drop + s * 0.022, hip.z - kick + s * 0.013);
+        footstep.lerp(trail, low);
+        pitch = lerp(pitch, lerp(0.32, arc(m, 1.11, 1.41, 0.29), pounce), low);
+      }
+      ankle.lerp(footstep, air);
+      foot.rotation.x = lerp(foot.rotation.x, pitch, air);
+      // Point the toes about the ankle, keeping the boot on the end of the shin.
+      foot.position.set(0, -0.145, 0).applyQuaternion(foot.quaternion).add(ankle);
+    }
     bend(knee, hip, ankle, 0.38, s * (hero ? 0.45 : 0.14 + 0.74 * low), 0, 1);
     span(shin, ankle, knee, 0.223);
     span(thigh, knee, hip, 0.25);
@@ -1139,7 +1163,7 @@ function arm(add, rig, s, kind, palette, bulk) {
       track(fore, cycle + (s < 0 ? 0.5 : 0) - 0.25, 0.61, 1, 0.079);
       const shift = fore.z * gait;
       shoulder
-        .set(s * (dog ? 0.246 : 0.213 - 0.025 * low) * bulk, dog ? 0.671 : 0.476 + 0.114 * low, 0)
+        .set(s * (dog ? 0.246 : 0.213 - 0.025 * low) * bulk, dog ? 0.671 : 0.476 + 0.114 * low + m.stretch, 0)
         .applyQuaternion(pelvis.quaternion)
         .add(pelvis.position);
       // Slide the shoulder blade over the ribs during extension.
@@ -1174,12 +1198,15 @@ function arm(add, rig, s, kind, palette, bulk) {
             shoulder.y - 0.505 + swing * swing * 0.115 + swing * 0.078,
             shoulder.z + 0.142 + swing * 0.285);
           paw.rotation.set(0.36 - 0.48 * swing, -s * 0.28, s * 0.13);
-          const { rope, climbing, pull, balance, focus, tap, tuck, land } = m;
+          const { rope, climbing, pull, balance, focus, tap, land } = m;
           p.y += breath + land * 0.125;
           p.z += land * 0.108;
-          // Gather on ascent, then open out before touchdown.
-          reach.set(shoulder.x + s * (0.49 - 0.15 * tuck), shoulder.y + s * 0.126 - 0.115 * tuck,
-            shoulder.z + 0.132 + 0.193 * tuck);
+          reach.set(shoulder.x + s * 0.16, shoulder.y - 0.35, shoulder.z - 0.39);
+          p.lerp(reach, m.coil);
+          // Opposite arm leads, then both sweep wide to brake the fall.
+          reach.set(shoulder.x + s * arc(m, 0.169, 0.205, 0.475),
+            shoulder.y + arc(m, -0.036 - s * 0.242, -0.135 - s * 0.093, -0.147 + s * 0.098),
+            shoulder.z + arc(m, 0.087 - s * 0.379, 0.321 - s * 0.054, 0.174));
           p.lerp(reach, air);
           paw.rotation.z = lerp(paw.rotation.z, s * 0.78, air);
           reach.set(shoulder.x + s * 0.527, shoulder.y - 0.092 - s * balance * 0.127,
@@ -1204,6 +1231,15 @@ function arm(add, rig, s, kind, palette, bulk) {
           // from the centre. Work in rig space, not bobbing chest space.
           reach.set(s * 0.178 * bulk + shift * sideways, 0.066 * bulk + fore.y * gait,
             0.283 - s * (1 - gait) * 0.064 + shift * forward);
+          if (air && low) {
+            // Lead with the wrists. Lift clear of the floor, reach past the
+            // muzzle, then hinge down to meet the ground before the rear paws.
+            fore.set(shoulder.x + s * 0.049,
+              lerp(shoulder.y - lerp(0.282, lerp(0.219, 0.105, m.gather), m.pounce) + s * 0.016,
+                0.066 * bulk + 0.021 + s * 0.01, m.brace),
+              shoulder.z + lerp(0.14, arc(m, 0.332, 0.552, 0.203), m.pounce) - s * 0.013);
+            reach.lerp(fore, air);
+          }
           p.lerp(reach, low);
           paw.rotation.x *= 1 - low;
           paw.rotation.y *= 1 - low;
@@ -1211,7 +1247,10 @@ function arm(add, rig, s, kind, palette, bulk) {
           reach.subVectors(p, shoulder).clampLength(0, 0.577);
           p.copy(shoulder).add(reach);
         }
-        bend(elbow, shoulder, p, 0.29, s * (hero && s > 0 ? 1.6 : 0.42 - low * 0.54), -1 + low * 0.9, -0.76);
+        // Keep the elbow pole clear of the wrist line on the backswing.
+        const backswing = m.coil + (s > 0 ? air * (1 - m.gather) : 0);
+        bend(elbow, shoulder, p, 0.29, s * (hero && s > 0 ? 1.6 : 0.42 - low * 0.54),
+          lerp(-1 + 0.92 * backswing, -0.1, low), -0.76);
       }
       span(upper, shoulder, elbow, 0.216, !dog);
       span(lower, elbow, p, 0.23, !dog);
@@ -1280,11 +1319,12 @@ function catTail(add, rig, kind) {
     const stream = low + (1 - low) * (air + rope + climbing);
     // A counter-swing at the base reaches the tip after the weight transfer.
     root.rotation.set(
-      0.044 * stream + 0.086 * air - 0.14 * land,
-      (hero ? -0.23 : 0.12 + 0.73 * stream) + 0.21 * sin(2 * t) + sweep * sin(phase - 0.55) - rope * balance * 0.47,
+      0.044 * stream + air * arc(m, -0.285 + 0.27 * low, 0.07, 0.46) + 0.16 * m.coil - 0.14 * land,
+      (hero ? -0.23 : 0.12 + 0.73 * stream) + 0.21 * sin(2 * t) + sweep * sin(phase - 0.55) -
+        rope * balance * 0.47 + air * arc(m, -0.46, -0.18, 0.19),
       0.054 - 0.16 * gait - 0.096 * stream + 0.114 * sin(t * 2.7)
     );
-    tip.rotation.set(0.18 * sin(t * 2 - 0.53) - 0.41 * stream,
+    tip.rotation.set(0.18 * sin(t * 2 - 0.53) - 0.41 * stream - 6 * m.stretch,
       0.11 * sin(t * 2.1 - 0.76) + sweep * sin(phase - 1.4),
       -0.49 * stream + 0.24 * sin(t * 2.7 - 0.84) + sweep * sin(phase - 1.02));
   };
@@ -1888,7 +1928,10 @@ export function createActor(kind, kit) {
       forward = 1,
       sideways = 0,
       jump = false,
+      pounce = 0,
+      windup = 0,
       vy = 0,
+      flightPhase = 0.5 - vy / 15,
       land = 0,
       accel = 0,
       rope = 0,
@@ -1913,35 +1956,50 @@ export function createActor(kind, kit) {
     rig.position.set(0, fallen ? (dog ? 0.314 : kind === 2 ? 0.307 : 0.266) : 0, fallen ? 1 : 0);
     if (fallen) moving = jump = hero = aim = crouch = false;
     if (dog) hero = aim = false;
-    const low = dog || hero ? 0 : +crouch;
+    const free = dog || hero || fallen ? 0 : (1 - rope) * (1 - climbing);
+    const low = +crouch * free;
+    land *= free;
     const ladder = 2 * PI * climbCycle, pull = cos(ladder);
     const balance = sin(2.94 * t) + 0.28 * sin(t * 5.43);
     const focus = Math.min(1, hack + scout), tap = sin(t * (14 + 5 * hack));
-    const tuck = land > 0 ? 0 : 0.24 + 0.76 * THREE.MathUtils.smoothstep(vy, -6, 0);
-    const air = +jump;
-    const gait = hero ? 0 : +moving * (1 - air);
+    // On contact vy resets before the damped jump blend reaches zero. Keep
+    // the residual pose on its landing key instead of flashing back to apex.
+    const air = +jump * free * (1 - smoothstep(land, 0, 0.32));
+    motion.gather = smoothstep(flightPhase, 0.09, 0.5);
+    motion.brace = land > 0 ? 1 : smoothstep(flightPhase, 0.52, 0.96);
+    const stretch = air * low * pounce * arc(motion, 0.043, 0.076, 0.012);
+    const coil = windup * free * (1 - air) * (1 - land);
+    const gait = hero ? 0 : +moving * (1 - air) * (1 - coil) * (1 - land);
     const phase = dog ? t * (rush ? 13 : 8.6) : cycle * 2 * PI;
     const walk = gait * (dog ? sin(phase) : cos(phase + 0.14) * forward);
     const breath = 0.012 * sin(t * 2.85);
     const bob = dog ? gait * 0.043 * (Math.abs(cos(phase)) - 1) :
       -gait * lerp(0.077 + 0.028 * cos(phase * 2), 0.009 * cos(phase * 2), low);
-    const load = 0.15 * land + air * (0.028 + 0.064 * clamp(vy / 7, 0, 1));
+    const load = 0.19 * land + air * arc(motion, -0.034, 0.12, 0.025);
     const idle = dog || hero || fallen ? 0 : (1 - gait) * (1 - air) * sin(t * 1.47);
-    const upright = 0.19 * gait * forward + air * (0.19 + 0.015 * vy) + 0.18 * land +
+    const upright = 0.19 * gait * forward + air * arc(motion, 0.13, 0.43, 0.09) + 0.4 * land +
       0.121 * accel * forward + 0.084 * focus + 0.112 * climbing + 0.049 * shadow + idle * 0.018;
-    const lean = dog ? gait * 0.12 : lerp(upright, 1.55 + 0.026 * gait * sin(phase * 2) + idle * 0.012, low);
-    const twist = hero ? 0.52 : walk * lerp(0.134, 0.054, low) + 0.085 * climbing * pull + idle * 0.028;
-    const hipHeight = dog ? 0.82 : lerp(0.862 - load - 0.046 * climbing - 0.042 * shadow, 0.508 - 0.021 * shadow, low);
+    const prowl = 1.55 + 0.026 * gait * sin(phase * 2) + idle * 0.012 +
+      air * arc(motion, -0.435 * pounce, 0, 0.263) + 0.163 * land;
+    const lean = dog ? gait * 0.12 : lerp(upright + 0.51 * coil, prowl, low);
+    const twist = hero ? 0.52 : walk * lerp(0.134, 0.054, low) + 0.085 * climbing * pull + idle * 0.028 +
+      air * (1 - low) * arc(motion, 0.22, 0.085, -0.115);
+    // At impact the shoulders dip further than the hips. Carry weight over
+    // the planted gloves instead of swinging the pelvis back as in a squat.
+    const haunch = 0.508 - 0.021 * shadow + air * arc(motion, 0.075, 0.105, 0.14) - 0.09 * land;
+    const hipHeight = dog ? 0.82 : lerp(0.862 - load - 0.046 * climbing - 0.042 * shadow, haunch, low);
     pelvis.position.set(hero ? 0.035 : 0.022 * walk + 0.018 * idle + 0.047 * balance * rope,
-      hipHeight + bob + breath * (1 - gait * 0.78), -0.35 * low - 0.081 * land - 0.086 * climbing);
+      hipHeight + bob + breath * (1 - gait * 0.78) - coil * lerp(0.226, 0.157, low),
+      -0.35 * low + lerp(-0.081, 0.041, low) * land - 0.086 * climbing - 0.115 * coil);
     pelvis.rotation.set(lean, twist, hero ? 0.065 : 0.032 * walk - 0.127 * sideways * gait + 0.11 * balance * rope, 'YXZ');
     if (!dog) {
-      clothes.scale.y = 1.24 + 0.211 * low;
+      clothes.scale.y = 1.24 + 0.211 * low + 2 * stretch;
       clothes.position.y = 0.619 * (1 - clothes.scale.y);
-      head.position.set(0, 1.49 + 0.025 * low, 0.027 - 0.182 * low);
+      head.position.set(0, 1.49 + 0.025 * low + stretch, 0.027 - 0.182 * low);
     }
     // Stabilise the gaze in rig space even with the spine nearly horizontal.
-    head.rotation.set(0.24 * lean * (1 - low) + 0.022 * sin(2 * t) + 0.33 * focus - 0.31 * climbing + 0.144 * rope,
+    const gaze = 0.24 * lean * (1 - low) + air * arc(motion, -0.125, 0, 0.205);
+    head.rotation.set(gaze + 0.022 * sin(2 * t) + 0.33 * focus - 0.31 * climbing + 0.144 * rope,
       look + 0.044 * sin(t * 1.6), (hero ? -0.085 : 0) + 0.019 * sin(t * 2), 'YXZ');
     head.quaternion.premultiply(inverse.copy(pelvis.quaternion).invert());
     if (dog) {
@@ -1958,7 +2016,7 @@ export function createActor(kind, kit) {
       eye.visible = !lids.visible;
     }
     Object.assign(motion, { hero, aim, gait, cycle, low, air, phase, breath, forward, sideways,
-      land, rope, balance, climbing, ladder, pull, focus, tap, tuck,
+      land, rope, balance, climbing, ladder, pull, focus, tap, coil, pounce, stretch,
       walk: walk + (!dog && !fallen ? 0.26 * (1 - gait) + 0.068 * idle : 0), length: strideLength(low, rope) });
     for (const step of legs) step(pelvis, motion);
     for (const arm of arms) arm.pose(pelvis, motion);

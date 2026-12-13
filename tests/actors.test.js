@@ -233,6 +233,118 @@ test('ready stance folds down to four planted paws under a near-horizontal spine
   }
 });
 
+test('launch tension loads the haunches without moving the supporting paws', () => {
+  for (const kind of [0, 1, 2]) {
+    const a = build(kind);
+    for (const crouch of [0, 1]) {
+      const hip = a.getObjectByName('pelvis');
+      const supports = crouch ? [...sidesOf('paw', a), ...sidesOf('boot', a)] : sidesOf('boot', a);
+      a.userData.pose(0, { crouch });
+      const start = world(hip), feet = supports.map(world), hand = world(a.userData.hand);
+      a.userData.pose(0, { crouch, windup: 1 });
+      assert.ok(world(hip).y < start.y - (crouch ? 0.12 : 0.19), `${a.name} compresses`);
+      assert.ok(world(hip).z < start.z - 0.08, `${a.name} rocks back`);
+      if (!crouch) assert.ok(world(a.userData.hand).z < hand.z - 0.24, `${a.name} arm sweep`);
+      supports.forEach((paw, i) => assert.ok(world(paw).distanceTo(feet[i]) < 0.002, `${a.name} ${paw.name}`));
+    }
+  }
+});
+
+// Sample at a fixed clock and velocity: articulation follows the supplied arc,
+// not elapsed render time, stride or the velocity of the previous frame.
+function flight(a, flightPhase, crouch = 0, pounce = crouch) {
+  a.userData.pose(0, { jump: 1, flightPhase, crouch, pounce });
+  const pos = (name) => world(a.getObjectByName(name));
+  return {
+    hip: pos('pelvis'), shoulder: pos('shoulder1'), head: pos('head'), tail: pos('tail-tip'),
+    boots: sidesOf('boot', a).map(world), paws: sidesOf('paw', a).map(world),
+  };
+}
+
+test('upright jump drives off the rear boot, gathers both knees and opens to land', () => {
+  for (const kind of [0, 1, 2]) {
+    const a = build(kind);
+    const rise = flight(a, 0.1), apex = flight(a, 0.5), fall = flight(a, 0.96);
+    assert.ok(rise.boots[0].z < -0.3 && rise.boots[1].y > rise.boots[0].y + 0.15, a.name);
+    assert.ok(rise.paws[0].y > rise.paws[1].y + 0.24, `${a.name} reaches with the opposite arm`);
+    assert.ok(apex.hip.y < rise.hip.y - 0.11 && apex.head.z > rise.head.z + 0.12, a.name);
+    assert.ok(apex.boots.every((boot, i) => boot.y > fall.boots[i].y + 0.17), a.name);
+    assert.ok(fall.paws[0].distanceTo(fall.paws[1]) > apex.paws[0].distanceTo(apex.paws[1]) + 0.32);
+    assert.ok(fall.tail.y > rise.tail.y + 0.18, `${a.name} tail brakes`);
+  }
+});
+
+test('pounce stretches nose to toes, then rolls over the forepaws as hind legs gather', () => {
+  for (const kind of [0, 1, 2]) {
+    const a = build(kind);
+    const drop = flight(a, 0.5, 1, 0), drive = flight(a, 0.1, 1);
+    const sail = flight(a, 0.5, 1), catchPose = flight(a, 0.98, 1);
+    assert.ok(drive.shoulder.y > drive.hip.y + 0.2 && drive.boots.every(b => b.z < drive.hip.z - 0.64), a.name);
+    assert.ok(sail.shoulder.z > sail.hip.z + 0.63 && Math.abs(sail.shoulder.y - sail.hip.y) < 0.08);
+    for (const [i, paw] of sail.paws.entries()) {
+      assert.ok(paw.z > sail.head.z + 0.16 && paw.z - sail.boots[i].z > 1.9, `${a.name} full extension`);
+      assert.ok(paw.z > drop.paws[i].z + 0.28, `${a.name} stepping off is not a pounce`);
+      assert.ok(catchPose.boots[i].z > sail.boots[i].z + 0.48, `${a.name} gathers rear legs`);
+      assert.ok(catchPose.paws[i].y < catchPose.boots[i].y - 0.065, `${a.name} forepaws first`);
+    }
+    assert.ok(catchPose.shoulder.y < catchPose.hip.y - 0.12 && catchPose.tail.y > drive.tail.y + 0.24);
+  }
+});
+
+test('front legs absorb the landing, rebounding over planted paws even with residual flight blend', () => {
+  for (const kind of [0, 1, 2]) {
+    const a = build(kind), shoulder = a.getObjectByName('shoulder1'), hip = a.getObjectByName('pelvis');
+    const supports = [...sidesOf('paw', a), ...sidesOf('boot', a)];
+    a.userData.pose(0, { crouch: 1 });
+    const ready = world(shoulder).y;
+    a.userData.pose(0, { crouch: 1, pounce: 1, land: 1, jump: 0.06, moving: true });
+    assert.ok(world(shoulder).y < ready - 0.15 && world(shoulder).y < world(hip).y - 0.065, a.name);
+    const compressed = world(shoulder).y;
+    const feet = supports.map(world);
+    for (const paw of supports) assert.ok(Math.abs(sole(paw)) < 0.002, `${a.name} ${paw.name}`);
+    a.userData.pose(0, { crouch: 1, land: 0.4 });
+    assert.ok(world(shoulder).y > compressed + 0.07 && world(shoulder).y < ready - 0.04);
+    supports.forEach((paw, i) => assert.ok(world(paw).distanceTo(feet[i]) < 0.002));
+  }
+});
+
+test('a reset vertical speed on impact or rope grab cannot replay the apex', () => {
+  const a = build(2);
+  for (const action of [{ crouch: 1, land: 0.55 }, { rope: 1 }, { climbing: 1 }, { fallen: true }]) {
+    const sample = (blend) => {
+      a.userData.pose(0, { ...action, ...blend });
+      return ['boot1', 'paw-1', 'head', 'tail-tip'].map(name => world(a.getObjectByName(name)));
+    };
+    const baseline = sample({});
+    const impact = sample({ jump: 0.45, pounce: 0.6, flightPhase: 0.5 });
+    impact.forEach((v, i) => assert.ok(v.distanceTo(baseline[i]) < 0.002, `${JSON.stringify(action)} joint ${i}`));
+  }
+});
+
+test('the backswing is continuous and pointing the toes never drives them through the floor', () => {
+  for (const kind of [0, 1, 2]) {
+    const a = build(kind), elbows = sidesOf('elbow', a), boots = sidesOf('boot', a);
+    let last;
+    for (let i = 0; i <= 16; i++) {
+      a.userData.pose(4.8, { windup: i / 16 });
+      const current = elbows.map(world);
+      if (last) current.forEach((v, j) => assert.ok(v.distanceTo(last[j]) < 0.1, `${a.name} elbow flip`));
+      last = current;
+    }
+    for (const crouch of [0, 1]) for (const flightPhase of [0, 0.1, 0.5, 0.8, 1]) {
+      a.userData.pose(1.6, { jump: 1, crouch, pounce: crouch, flightPhase });
+      for (const boot of boots) assert.ok(bounds(boot).min.y >= 0, `${a.name} toes at ${flightPhase}`);
+    }
+  }
+});
+
+test('pounce tail sweeps clear of the spine in the chase view', () => {
+  for (const kind of [0, 1, 2]) {
+    const a = build(kind);
+    assert.ok(Math.abs(flight(a, 0.1, 1).tail.x - flight(a, 0.95, 1).tail.x) > 0.34);
+  }
+});
+
 test('sneak is a four-beat gait with separate, non-sliding supports through each stride', () => {
   for (const kind of [0, 1, 2]) {
     const a = build(kind);

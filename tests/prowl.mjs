@@ -56,6 +56,8 @@ try {
   assert.ok(await p.evaluate(() => heistQA.state.players.solo.skills === 1));
   await p.reload();
   await p.waitForFunction(() => window.heistQA);
+  await p.click('#edition');
+  await p.click('#edition');
   await p.click('#solo');
   await p.evaluate(() => heistQA.stop(true));
   await run(1);

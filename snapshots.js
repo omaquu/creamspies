@@ -5,6 +5,8 @@ const record = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
 const coords = (v) => record(v) && [v.x, v.z].every(Number.isFinite);
 const hazard = (v) => coords(v) && [v.y, v.w, v.d, v.phase].every(Number.isFinite) && v.w > 0 && v.d > 0;
 const list = (v, max, test) => Array.isArray(v) && v.length <= max && v.every(test);
+import { validCart } from './getaway.js';
+import { scorePlan } from './scorePlan.js';
 export function validSnapshot(s, id, leader) {
   if (
     !record(s) ||
@@ -27,7 +29,56 @@ export function validSnapshot(s, id, leader) {
       !list(s.cuts, 3, (o) => coords(o) && [o.life, o.w, o.d].every(Number.isFinite)))
   )
     return false;
-  if (s.noir && (s.phase !== 'truck' || s.boss !== undefined)) {
+  if (!s.job && (s.cart != null || Object.values(s.players).some((p) => p?.back))) return false;
+  if (s.job) {
+    const room = s.map ? s.rail : s.wing;
+    if (
+      !record(room) ||
+      !list(room.dogs, 3, (a) => coords(a) && Number.isFinite(a.yaw)) ||
+      room.dogs.length !== (s.map ? 2 : 3)
+    )
+      return false;
+    if (s.map) {
+      if (typeof room.open !== 'boolean' || typeof room.key !== 'boolean' || s.wing != null) return false;
+    } else if (
+      !list(
+        room.staff,
+        6,
+        (q) => coords(q) && Number.isFinite(q.yaw) && ['singer', 'makeup', 'steward'].includes(q.role)
+      ) ||
+      room.staff.length !== 6 ||
+      ![room.muted, room.dark, room.served].every((v) => typeof v === 'boolean') ||
+      s.rail != null
+    )
+      return false;
+    if (s.cart != null && (s.map || s.stage !== 4 || !validCart(s.cart))) return false;
+    if (
+      Object.values(s.players).some(
+        (a) => !a || ![a.caught, a.windup].every(Number.isFinite) || typeof a.back !== 'boolean'
+      )
+    )
+      return false;
+    const last = scorePlan(s.map).platforms.length - 1;
+    if (
+      !between(s.arrests, 0, 3) ||
+      !s.serialMode ||
+      !s.noir ||
+      s.stage < 1 ||
+      s.phase === 'truck' ||
+      !between(s.code, 0, 5) ||
+      !between(s.proof, 0, 4) ||
+      ![s.misses, s.divert].every(Number.isFinite) ||
+      Object.values(s.players).some(
+        (p) =>
+          !p ||
+          !between(p.standing, -1, last) ||
+          !between(p.checkpoint, 0, last) ||
+          !between(p.farthest, 0, last)
+      )
+    )
+      return false;
+  }
+  if (!s.job && s.noir && (s.phase !== 'truck' || s.boss !== undefined)) {
     const b = s.boss;
     if (
       !record(b) ||

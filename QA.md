@@ -1,3 +1,7 @@
+# Verification · Night Shift
+
+Night Shift is now the default. `node tests/serial.mjs` and `FULL=1 node tests/serial.mjs` use real inputs, fixed-step time and the visible postmark to finish and restart both new jobs. The first run tests the direct route, the second collects every negative without a miss. The flag is for the test runner, not the game. Results: opera 2,470 / 3,070; train 2,350 / 3,300. `STORY=1 node tests/co-op.mjs` checks a staged three-client switch, porter disguise, inspection, key and remote stamp sequence. `STORY=1 CART=1 node tests/co-op.mjs` stages the opera descent, team extraction, guest cream shot, loss and restart. These use a local PeerServer and do not represent a full network playthrough. `node tests/curtain.mjs` compares the two jumps over identical movement windows and checks costume scenes, map and speech settings; its views use staged player positions. `tests/voices.test.js` checks decoded samples and silence after stopping. `tests/prowl.mjs` checks Vesper’s shop and the persistent ability, then switches to After Hours. The TEST commands with NOIR=1 select the earlier mode.
+
 # Verification · After Hours
 
 Tested in desktop Chrome on Windows using Playwright with WebGL 2, Node 24 and Python 3.13. Run commands from the repository root with Chrome installed. The browser scripts request the Chrome channel and Windows D3D11; adapt the launch arguments on other platforms.
@@ -32,7 +36,7 @@ node tests/co-op.mjs
 python tests/package_test.py
 ```
 
-- **154 automated tests passed** with no skips. Exterior regression checks cover falling into a wall margin, roaming before a route change, and switching contracts before launch. Coverage includes character rigs, shadows and shaders in both worlds, planning, motion, doors, hazards, AI, gadgets, voice, replication and scoring.
+- **178 automated tests passed** with no skips. Exterior regression checks cover falling into a wall margin, roaming before a route change, and switching contracts before launch. Coverage includes character rigs, shadows and shaders in both worlds, planning, motion, doors, hazards, AI, gadgets, voice, replication and scoring.
 - `gallery.mjs` measures the horizontal position of the spy at twelve views across both contracts. It tests cutaways for machinery behind the spy and checks shutter travel. For screenshots, set `SHOTS` to an existing directory. The movement suite climbs each outer staircase and checks the five jumps in the mansion and the continuous factory bridge.
 - Additional regression checks cover denied guests receiving no world snapshots, microphone controls during overlays, focus loss while leaving either panel, and unrelated local files staying out of the archive.
 - `play.mjs` exercised the portable file offline without QA flags. Zero HTTP requests and zero reported browser errors. It also passed against both source servers below.

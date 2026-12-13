@@ -437,6 +437,10 @@ export class Foley {
   play(type) {
     if (this.muted) return;
     switch (type) {
+      case 'bravo': // scattered handclaps over the orchestra's closing chord
+        for(let i=0;i<32;i++) this._burst(710+i%5*116,480+i%3*136,.14,.044,i*.052,'noise',.32);
+        for(const h of [146.83,220,261.63,349.23]) this._burst(h,h,1.35,.035,0,'triangle',.29);
+        break;
       case 'milk': // Glass neck, cap, two bubbles.
         this._burst(1296, 1288, .392, .092);
         this._burst(2630, 2610, .158, .031);

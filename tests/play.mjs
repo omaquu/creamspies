@@ -52,6 +52,8 @@ try {
   await p.click('#pbr');
   await p.click('#bloom');
   await p.keyboard.press('Escape');
+  await p.click('#edition');
+  await p.click('#edition');
   await p.click('#solo');
   await p.waitForSelector('#hud');
   await shot('lobby');

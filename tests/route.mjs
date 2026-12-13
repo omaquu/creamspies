@@ -32,7 +32,8 @@ const shot = async (n) => {
 try {
   await p.goto(pathToFileURL(resolve('dist/Cream Spies.html')).href + '?qa');
   await p.waitForFunction(() => window.heistQA);
-  if (!process.env.NOIR) await p.click('#edition');
+  await p.click('#edition');
+  if (process.env.NOIR) await p.click('#edition');
   await p.click('#solo');
   await p.evaluate(() => heistQA.stop(true));
   await run(1);

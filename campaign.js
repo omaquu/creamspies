@@ -109,7 +109,7 @@ export function plan(s, inputs) {
   s.presses = layout.presses
     .filter(enabled)
     .map(({ x, z, w, d, phase }) => ({ x, z, w, d, phase, y: 3.5, warning: false }));
-  emit(s, 'start', s.host, `${ROUTES[s.route].short} · ${ROUTES[s.route].risk}`);
+  emit(s, 'start', s.host, s.serialMode ? '' : `${ROUTES[s.route].short} · ${ROUTES[s.route].risk}`);
   return true;
 }
 const verbs = {

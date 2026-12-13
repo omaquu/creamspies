@@ -10,11 +10,13 @@ package-lock.json package.json bundle.mjs index.html hud.css styles.css
 actors.js briefing.js campaign.js celShading.js gadgets.js gameLogic.js hud.js
 icons.js main.js maps.js navigation.js networkVoip.js orbit.js proceduralAudio.js
 proceduralModels.js proceduralTextures.js scenery.js security.js shaders.js
-snapshots.js stage.js title.js visuals.js district.js street.js night.js nightView.js bosses.js bossArt.js
+snapshots.js stage.js title.js visuals.js district.js street.js night.js nightView.js bosses.js bossArt.js vesper.js scorePlan.js opera.js express.js job.js jobScene.js playbill.js
+aria.js carriagePlan.js dialogue.js dialogueBank.js ensemble.js getaway.js getawayArt.js leap.js roomView.js rooms.js trainArt.js wingPlan.js wingsArt.js
 '''.split()
 tests = '''
 actors.test.js briefing.test.js cloud.mjs co-op.mjs creatures.test.js fallback.mjs field.mjs
-approach.mjs gallery.mjs district.test.js bosses.test.js music.test.js street.test.js noir.test.js nightView.test.js prowl.mjs hazards.test.js logic.test.js maps.test.js materials.test.js navigation.test.js
+ensemble.test.js getaway.test.js rail.test.js trainArt.test.js voices.test.js wings.test.js wingsArt.test.js
+score.test.js journey.mjs serial.mjs curtain.mjs express.test.js opera.test.js approach.mjs gallery.mjs district.test.js bosses.test.js music.test.js street.test.js noir.test.js nightView.test.js prowl.mjs hazards.test.js logic.test.js maps.test.js materials.test.js navigation.test.js
 network.test.js orbit.test.js package.py package_test.py panels.mjs path.mjs pbr.mjs
 planning.test.js play.mjs progression.test.js review.py route.mjs rules.test.js
 scenarios.mjs security.test.js snapshots.test.js title.test.js world.test.js

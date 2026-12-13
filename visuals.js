@@ -1,4 +1,6 @@
 import * as T from 'three';
+import { dressWaiter } from './ensemble.js';
+import { porterCoat } from './trainArt.js';
 import { createActor, createRat, createDrone, strideLength } from './actors.js';
 import { districtPlan } from './street.js';
 import { tools } from './proceduralModels.js';
@@ -247,12 +249,16 @@ export function visuals(scene, kit, layout) {
   function animate(view, p, st, dt, t, aim, snap) {
     const { actor, root, name, shade } = view;
     const m = view.motion;
-    const dx = root.position.x - m.x, dz = root.position.z - m.z;
+    const dx = root.position.x - m.x,
+      dz = root.position.z - m.z;
     const distance = snap ? 0 : Math.hypot(dx, dz);
     const vy = p.vy || 0;
-    const airborne = !p.climbing && !p.rope && !p.zip && (p.outside && p.grounded === false ||
-      Math.abs(vy) > 0.01 || (!snap && m.vy > 0 && p.y > m.y));
-    const blend = (from, to, rate = 15) => snap ? to : T.MathUtils.damp(from, to, rate, dt);
+    const airborne =
+      !p.climbing &&
+      !p.rope &&
+      !p.zip &&
+      ((p.outside && p.grounded === false) || Math.abs(vy) > 0.01 || (!snap && m.vy > 0 && p.y > m.y));
+    const blend = (from, to, rate = 15) => (snap ? to : T.MathUtils.damp(from, to, rate, dt));
     if (snap) {
       m.cycle = m.turn = m.land = m.accel = m.speed = 0;
       m.climbCycle = m.impact = m.recovery = 0;
@@ -284,6 +290,9 @@ export function visuals(scene, kit, layout) {
     m.land = m.impact * m.recovery * Math.exp(1 - m.recovery);
     m.flying = airborne;
     m.vy = vy;
+    m.pounce = blend(m.pounce || 0, +!!p.pounce, 28);
+    m.flightPhase = T.MathUtils.clamp((1 - vy / (p.pounce ? 7.55 : 8.05)) * 0.5, 0, 1);
+    m.windup = blend(m.windup || 0, p.windup ? 1 - p.windup / 0.17 : 0, 32);
     if (p.climbing && !snap) m.climbCycle += (root.position.y - m.y) / 1.2;
     if (!airborne && !p.climbing && !p.zip) m.cycle += distance / strideLength(m.crouch, m.rope);
     if (distance > 0.00001) {
@@ -294,16 +303,17 @@ export function visuals(scene, kit, layout) {
     let turn = Math.atan2(m.dirX, Math.abs(m.dirZ) + 0.02) * (m.dirZ < -0.12 ? -1 : 1) * speed;
     let approach = 0;
     if (p.rope) turn = Math.round(root.rotation.y / Math.PI) * Math.PI - root.rotation.y;
-    if (p.climbing && Number.isInteger(p.wall)) {
+    if (p.climbing && !p.back && Number.isInteger(p.wall)) {
       const wall = districtPlan(st.map, st.route).blocks[p.wall];
       if (wall) {
-        const x = wall.x - p.x, z = wall.z - p.z;
+        const x = wall.x - p.x,
+          z = wall.z - p.z;
         // The collision shell accepts a range of grab distances. Place only
         // the rendered body at arm's length from the closest face.
-        const side = Math.abs(x) - wall.w / 2, end = Math.abs(z) - wall.d / 2;
+        const side = Math.abs(x) - wall.w / 2,
+          end = Math.abs(z) - wall.d / 2;
         approach = Math.max(side, end) - 0.45;
-        turn = (side > end ?
-          Math.sign(x) * Math.PI / 2 : z < 0 ? Math.PI : 0) - root.rotation.y;
+        turn = (side > end ? (Math.sign(x) * Math.PI) / 2 : z < 0 ? Math.PI : 0) - root.rotation.y;
       }
     }
     if (!snap && (p.climbing || p.rope)) m.turn += ang(root.rotation.y, m.lastYaw);
@@ -459,14 +469,29 @@ export function visuals(scene, kit, layout) {
       }
       const snap = follow(root, p.jailed ? { ...p, yaw: 0 } : local ? { ...p, yaw } : p, dt, local);
       if (local) root.position.set(p.x, p.y, p.z);
-      root.visible = local ? showSelf : !!p.outside === outside;
+      root.visible = !st.cart && (local ? showSelf : !!p.outside === outside && !!p.back === !!viewer?.back);
       carton.visible = !!p.box;
       const wobble = p.box && p.moving ? Math.sin(t * 12) : 0;
       carton.rotation.z = 0.087 * wobble;
       carton.position.y = 0.069 * Math.abs(wobble);
       actor.visible = !p.box;
       name.visible = !local;
-      animate(view, p, st, dt, t, effects.some((e) => e.owner === p.id && e.kind !== 3 && e.age < 0.42), snap);
+      animate(
+        view,
+        p,
+        st,
+        dt,
+        t,
+        effects.some((e) => e.owner === p.id && e.kind !== 3 && e.age < 0.42),
+        snap
+      );
+      if (p.waiter) {
+        porterCoat(actor, kit, p);
+        dressWaiter(actor, kit, p);
+      } else {
+        dressWaiter(actor, kit, p);
+        porterCoat(actor, kit, p);
+      }
     }
     const tracks = outside ? [] : st.tracks || [];
     for (let i = tracks.length; i < prints.length; i++) prints[i].visible = false;
@@ -502,7 +527,7 @@ export function visuals(scene, kit, layout) {
       call.material.rotation = 0.15 * Math.sin(t * 12);
       pose(t + i, call.visible);
     });
-    const guardsHere = outside ? [] : st.guards || [];
+    const guardsHere = outside || st.cart ? [] : viewer?.back ? (st.rail || st.wing).dogs : st.guards || [];
     trim(dogs, guardsHere.length);
     bright.length = 0;
     guardsHere.forEach((g, i) => {

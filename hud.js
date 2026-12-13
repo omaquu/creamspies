@@ -46,8 +46,8 @@ export function help() {
     ['Esc', 'Settings / pause'],
   ];
   panel(
-    'Midnight contracts',
-    `<p>After Hours: collect three milk bottles on Lantern Row. Trade with Vesper under the green map dot or press E at the van. Hold E on the ladder, leap roof to roof and jump onto the wire. Match the gold route on Q. Classic starts indoors instead. The host chooses a contract. Vote, ready up and launch. Follow the gold marker through four stages. Once you have the prize, use the west exits and bring every agent back to the truck.</p><div class="keylist">${keys.map(([a, b]) => `<div><b>${a}</b><span>${b}</span></div>`).join('')}</div><h2>Stay quiet</h2><p>Move on all fours in ink-blue shadows. Hold E still to splice, use C to block patrols for 12 seconds. With partners, hold the blue line and hack separately. Keep still if a spotlight searches. Sneak past rats. Freeze when a guard looks up through a grate. Jump low lasers, duck high beams and wait for presses to lift. In the Pound, stop the needle on green. A miss jams the lock; a friend can still help.</p><button class="panelbtn gold" id="gotit">Got it</button>`,
+    'Night Shift',
+    `<p><b>Night Shift</b> · E by the van, pick a case, then Ready. Follow the brass chevrons. Hold E on the cue, C for a brief blackout, Shift to duck and pick pockets. Shift + Space springs from all fours. On the train, stop by the dining inspector and hold E. In the cart, the host steers with A/D; everyone can drop cream with F. Press 1–3 to match the postmark. Q reveals your route. A second player must hold the blue switch on the opening job. Optional cases and gadget loadouts are under Mode.</p><p>After Hours: collect three milk bottles on Lantern Row. Trade with Vesper under the green map dot or press E at the van. Hold E on the ladder, leap roof to roof and jump onto the wire. Match the gold route on Q. Classic starts indoors instead. The host chooses a contract. Vote, ready up and launch. Follow the gold marker through four stages. Once you have the prize, use the west exits and bring every agent back to the truck.</p><div class="keylist">${keys.map(([a, b]) => `<div><b>${a}</b><span>${b}</span></div>`).join('')}</div><h2>Stay quiet</h2><p>Move on all fours in ink-blue shadows. Hold E still to splice, use C to block patrols for 12 seconds. With partners, hold the blue line and hack separately. Keep still if a spotlight searches. Sneak past rats. Freeze when a guard looks up through a grate. Jump low lasers, duck high beams and wait for presses to lift. In the Pound, stop the needle on green. A miss jams the lock; a friend can still help.</p><button class="panelbtn gold" id="gotit">Got it</button>`,
     true
   );
 }
@@ -306,11 +306,19 @@ export function hud(st, id, crew, slot, load, yaw, locked) {
     zone = 'Lantern Row  /  ' + (truck ? 'Street' : 'Approach');
     dest =
       truck || st.stolen ? { ...van, label: 'Truck' } : rooftopDestination(districtPlan(st.map, st.route), p);
-    target = st.stolen ? 'Rendezvous at the truck' : truck ? 'Case the building' : dest.label;
+    target = st.stolen
+      ? 'Rendezvous at the truck'
+      : truck
+        ? st.serialMode
+          ? 'Choose a case'
+          : 'Case the building'
+        : dest.label;
     hint = st.stolen
       ? 'Regroup at the rear doors'
       : truck
-        ? 'E by van to plan · Vesper buys milk to the west'
+        ? st.serialMode
+          ? 'E at the van · Vesper trades milk for skills'
+          : 'E by van to plan · Vesper buys milk to the west'
         : p.climbing
           ? 'Keep holding E'
           : p.rope

@@ -1251,3 +1251,278 @@ kbd {
     font-size: 10px;
   }
 }
+
+/* Newsprint overlays sit off the line between the player and the next landing. */
+#jobHud {
+  display: none;
+}
+#hud.serial #jobHud {
+  display: block;
+}
+#hud.serial > :not(#jobHud):not(#atlas) {
+  display: none !important;
+}
+#jobHud {
+  --ivory: #ffe6b7;
+  --mono: 600 clamp(11px, 1.48vh, 19px) Consolas, monospace;
+  font: var(--mono);
+  letter-spacing: 0.05em;
+  color: var(--ivory);
+  text-shadow: 0 2px 3px #000;
+}
+#jobHud > * {
+  position: absolute;
+  background: linear-gradient(100deg, #080e18fa, #0a1322ce);
+  border: 1px solid #ffc67848;
+  padding: 0.8em 1.2em;
+}
+#jobHud .jobNotes {
+  top: 3.3vh;
+  left: 2.1vw;
+  border-left: 3px solid #cf633c;
+  width: clamp(241px, 28vw, 460px);
+  display: grid;
+  gap: 0.45em;
+  line-height: 1.26;
+}
+.jobNotes small {
+  letter-spacing: 0.135em;
+  text-transform: uppercase;
+  font: inherit;
+  color: #efae76;
+}
+.jobNotes strong {
+  font: 400 clamp(21px, 3.35vh, 44px) var(--disp);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.jobNotes span {
+  font:
+    500 clamp(13px, 1.89vh, 27px) / 1.34 'Segoe UI',
+    sans-serif;
+  color: #f0f3f5;
+  text-transform: none;
+  letter-spacing: normal;
+}
+#callStat {
+  right: 2.1vw;
+  top: 3.3vh;
+}
+#jobHud #needleBox {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  top: 3vh;
+  left: 50%;
+  transform: translateX(-50%);
+  border-radius: 40px;
+  padding: 0.3em 0.95em;
+}
+#callArrow {
+  font-size: 2em;
+  line-height: 1.12;
+  display: inline-block;
+}
+#callKeys,
+#callWarn,
+#callPrompt {
+  left: 50%;
+  transform: translateX(-50%);
+  text-align: center;
+  max-width: 90%;
+  width: max-content;
+}
+#callWarn {
+  top: 16%;
+  color: #ffcb83;
+}
+#callKeys {
+  bottom: 2.8vh;
+  color: #d5d9db;
+}
+#callPrompt {
+  bottom: 13%;
+  font: 400 clamp(16px, 2.4vh, 30px) var(--disp);
+  color: #fff3dc;
+}
+#jobHud #callPrompt:empty,
+#jobHud #callWarn:empty {
+  display: none;
+}
+#panel.dossier {
+  width: min(920px, 92vw);
+  padding: clamp(12px, 3.3vmin, 40px);
+  background: #101820;
+  border: 1px solid #c6a575;
+}
+#panel.dossier h1 {
+  font:
+    italic 600 clamp(27px, 4vw, 48px) Georgia,
+    serif;
+  color: #f8e4ba;
+  -webkit-text-stroke: 0;
+  text-shadow: none;
+  text-transform: none;
+  letter-spacing: -0.05em;
+  margin: 0;
+}
+.filetop,
+#readyrow {
+  font:
+    600 clamp(11px, 1.5vh, 19px) Consolas,
+    monospace;
+  letter-spacing: 0.125em;
+  color: #d7ad72;
+  margin: 12px auto;
+}
+.cases {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 2vmin;
+  margin: 3vmin auto;
+}
+.cases button {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
+  text-align: left;
+  background: #1a2531;
+  border: 1px solid #fff3;
+  color: #f4e3be;
+  overflow: hidden;
+  padding: 0;
+  filter: saturate(0.6);
+  opacity: 1;
+}
+.cases button[aria-pressed='true'] {
+  border-color: #f6cb82;
+  box-shadow: 0 0 0 2px #f6cb82;
+  filter: none;
+  background: #29343e;
+}
+.cases svg {
+  width: 100%;
+  display: block;
+}
+.cases button small {
+  margin: 1.4em 1.4em 0.5em;
+  font:
+    600 clamp(10px, 1.6vh, 17px) Consolas,
+    monospace;
+  color: #e5ae77;
+  letter-spacing: 0.085em;
+}
+.cases b {
+  margin: 0 0.6em;
+  font: normal clamp(21px, 3.4vh, 38px) var(--disp);
+  text-transform: uppercase;
+}
+.cases span {
+  font:
+    400 clamp(13px, 1.86vh, 19px) / 1.38 'Segoe UI',
+    sans-serif;
+  margin: 0.65em 1.4em 1.6em;
+  color: #e0e6ea;
+  text-transform: none;
+  letter-spacing: 0;
+}
+#readyrow {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 0;
+}
+#readyrow span {
+  margin-right: auto;
+  max-width: 46%;
+}
+#readyrow .panelbtn {
+  width: auto;
+  margin: 0;
+  white-space: nowrap;
+  flex-shrink: 0;
+  font: normal clamp(15px, 2.18vh, 25px) var(--disp);
+  padding: 0.5em 1.1em;
+}
+#modal.trading {
+  background: linear-gradient(90deg, transparent 30%, #06131ab5 84%);
+  backdrop-filter: none;
+  justify-items: end;
+  justify-content: flex-end;
+  padding-right: 4vw;
+}
+#modal.trading #panel {
+  margin: 0;
+  width: min(48vw, 560px);
+  max-height: 92vh;
+}
+body:has(.trading) #hud {
+  visibility: hidden;
+}
+@media (max-width: 780px) {
+  #jobHud .jobNotes {
+    width: 42vw;
+    top: 2vh;
+    left: 1vw;
+  }
+  #callStat {
+    max-width: 33vw;
+    top: 2vh;
+  }
+  #callWarn {
+    top: 26%;
+  }
+  #jobHud #needleBox {
+    left: 54%;
+  }
+  .cases {
+    gap: 10px;
+  }
+  .cases button span {
+    margin: 10px;
+  }
+  .cases small {
+    margin: 5px !important;
+  }
+  .cases b {
+    margin-left: 8px;
+  }
+  #readyrow {
+    gap: 8px;
+  }
+  #readyrow span {
+    letter-spacing: 0;
+  }
+  #modal.trading {
+    align-items: flex-end;
+    justify-content: center;
+    padding: 0;
+  }
+  #modal.trading #panel {
+    width: 95vw;
+    max-height: 54vh;
+  }
+}
+#spoken:not(:empty) {
+  position: fixed;
+  z-index: 24;
+  bottom: 8.5vh;
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: 84vw;
+  text-align: center;
+  padding: 0.34em 0.92em;
+  background: #07101de8;
+  border-left: 3px solid #edbc73;
+  color: #fff4db;
+  font: 600 clamp(13px, 1.9vh, 22px) / 1.32 system-ui;
+  pointer-events: none;
+}
+#jobHud #callPrompt {
+  bottom: 16%;
+}
+#jobHud #needleBox[hidden] {
+  display: none;
+}

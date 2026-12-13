@@ -1,6 +1,6 @@
-# Cream Spies · After Hours
+# Cream Spies · Night Shift
 
-A procedural, desktop 3D stealth game for one to three agents. Take a job as Roxie, Agent Tux or Ginger. Vote on the breach, split the crew across the facility and get everyone back to the milk truck before the shutters lock.
+A procedural, desktop 3D stealth game for one to three agents. Take a job as Roxie, Agent Tux or Ginger. Infiltrate a gala from above or intercept an express on the river bridge. Two earlier missions are also available under Mode.
 
 ## Play
 
@@ -20,7 +20,16 @@ npx vite
 
 The static server uses the pinned Three.js and PeerJS CDN import map; the npm route uses local dependencies. Node 22+ is recommended. `npm run build` recreates the portable HTML, including dependency license notices. No models, bitmaps, samples, fonts, or level assets need downloading. The [optional PBR hook](assets/pbr/README.md) accepts height and normal maps exported locally. Without them the game uses generated canvas textures; two 404s during a static-server run are harmless.
 
-## After Hours · the default ruleset
+## Night Shift · default
+
+Choose Play Solo (or have the host share a room code). Press **E** by the van on Lantern Row. The host picks an illustrated case file, everyone readies up, and the host starts the job. Explore the street and visit Vesper before departure if you want training. Core traversal is possible on a fresh save. Use **WASD**, **Space** to leap and **Shift** to creep. Steer with the mouse, arrow keys or right-drag. **Q** shows the route, optional evidence and any postmark already read. **C** calls in a short blackout. Stand still and hold **E** to work a device or pick a pocket. A co-op first switch needs a second spy holding **E** at the blue pad. Each spy has to get to the finish.
+
+* **The Silent Aria** — pull the house dimmer on applause, cross the flying set and take the usher’s pass from behind. Hold **E** on the hanging rope; release it to pause. Cross behind the soloist and mute her mic from the sound booth. Dress in the wardrobe, pick up soup in the kitchen and serve the director in the green room. Duck or jump with the tray and you must refill it. The pastry key opens the way to the wedding cake. Get the whole crew into the laundry trolley. The host steers with **A/D**; anyone can tap **F** or click to drop cream. Let the hounds close in a little before spraying. Four impacts or getting caught ends the run. The chute is the finish.
+* **The Last Post** — duck the striped boards, jump to the parallel train and inspect the red seal. Each player goes inside, finds the porter coat and shows a badge by standing still and holding **E** near the patrolling dining inspector. Walk upright; don't draw attention. Creep into compartment B, take the key at the desk and open the mail vault. Return to the roof, cross the wire and enter the postmark with **1–3**. Pick the inspector's pocket and uncouple the engine before the tunnel.
+
+**Shift + Space** coils and launches a longer, flatter pounce in the direction of movement. Start a little back from the ledge. The ordinary jump reaches higher. **Q** also shows real room layouts and patrol positions indoors. Three arrests across the crew end a job. Falling or a low signal sends the affected player back to cover. A wrong stamp clears the entered sequence. All three negatives earn an alternate epilogue and six extra seconds. A clean run with all three wins S. Personal bests are per case and browser. For simultaneous play use the same release; the network version has changed. Night Shift uses the blackout and trained abilities rather than the old gadget rack. Ginger can recover a near miss with **E**, Tux can scout with **R**, and Roxie can double jump after training.
+
+## After Hours · alternate ruleset
 
 **Lantern Row.** Start on the rainy street by the rear doors of the delivery van. Pick up milk and find Vesper, the mint dot west of the truck. Use E near the seller to purchase training. Each bottle credits the whole crew individually; solo milk and purchases persist per agent in this browser when local storage is permitted. Multiplayer progression lasts for the room, including restarts. Cheese is for score. The top-level mode button can instead start the earlier Classic interior game without this chapter, the linked circuits or bosses. The host chooses the ruleset.
 
@@ -85,7 +94,9 @@ The eight gadget choices are the sleep dart, box, laser pointer, yarn bomb, crea
 
 The host owns simulation, AI and outcomes at a fixed 60 Hz. Peers exchange input and snapshots at a target 20 Hz and interpolate remote actors. Keep the host tab active. PeerJS Cloud brokers the initial connection; no custom gameplay server is needed. Internet and compatible WebRTC connectivity are required for co-op. Direct connections may reveal network addresses. Use trusted peers. Restrictive networks may require a relay.
 
-Voice is opt-in. The mic stream goes to crew members using WebRTC, and a loudness value goes to gameplay. There is no game-side voice recording. M or leaving the room stops your microphone. Muting effects is separate. Use headphones and a secure context such as localhost or HTTPS for voice.
+**Dialogue** defaults to Finnish; switch to English or Off in Esc → Dialogue. The interface remains in English. The game embeds 35 lines in each language: [Piper Harri](https://huggingface.co/rhasspy/piper-voices/tree/main/fi/fi_FI/harri/medium) with character-specific pitch shifts for Finnish and [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M) voices for English. The soloist’s wordless aria is synthesized separately with Web Audio. No speech models, background TTS service or microphone are needed to play the lines.
+
+**Player voice chat** is opt-in. The mic stream goes to crew members using WebRTC, and a loudness value goes to gameplay. There is no game-side voice recording. M or leaving the room stops your microphone. Muting effects is separate. Use headphones and a secure context such as localhost or HTTPS for voice.
 
 ## Development
 

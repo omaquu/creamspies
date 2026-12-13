@@ -40,9 +40,9 @@ try {
   await host.waitForFunction(() => Object.keys(heistQA.state.players).length === 2);
   await host.keyboard.press('e');
   await guest.keyboard.press('e');
-  await host.click('[data-map="0"]');
+  await host.click('[data-story="0"]');
   for (const p of [host, guest]) {
-    await p.click('[data-route="0"]');
+    await p.waitForSelector('#ready:enabled');
     await p.click('#ready');
   }
   await host.click('#launch');

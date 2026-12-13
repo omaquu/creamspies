@@ -107,7 +107,7 @@ test('four-character room routes ordered inputs, private replies and 20 Hz snaps
     code,
   } = await room(t);
   assert.equal(new Set([hID, aID, bID]).size, 3);
-  assert.equal(hID, `cream-spies-after-v4-${code}`, 'do not mix narrow and expanded map versions');
+  assert.equal(hID, `cream-spies-night-v5-${code}`, 'do not mix narrow and expanded map versions');
   assert.deepEqual(await host.evaluate(() => [crew.isHost, crew.code, events.joined.sort()]), [
     true,
     code,

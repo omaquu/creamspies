@@ -1,3 +1,5 @@
+import { spring, flight } from './leap.js';
+import { startJob, jobTick, jobInit } from './job.js';
 import { startBoss, bossUse, bossStep } from './bosses.js';
 import { streetState, streetPlayer, scout, doJump, skill } from './street.js';
 import { inShade, atLink, cut, outsideStep, splice } from './night.js';
@@ -15,7 +17,7 @@ const validId = (id) =>
   !Object.hasOwn(Object.prototype, id) &&
   id !== 'prototype';
 
-export function newGame(id = 'host', kind = 0, noir = false) {
+export function newGame(id = 'host', kind = 0, noir = false, serialMode = false) {
   if (!validId(id)) id = 'host';
   const s = {
     host: id,
@@ -31,6 +33,7 @@ export function newGame(id = 'host', kind = 0, noir = false) {
     events: [],
     serial: 0,
     ...(noir ? streetState() : {}),
+    ...(serialMode ? jobInit() : {}),
   };
   addPlayer(s, id, kind);
   return s;
@@ -172,6 +175,8 @@ function move(s, p, i, dt) {
   p.fastCrawl = p.inVent && !i.crouch;
   const y = floor(layout, p);
   if (s.noir && Math.abs(p.y - y) < 0.02) p.airJump = false;
+  spring(s, p, i, dt, emit, Math.abs(p.y - y) < 0.02 && p.vy === 0);
+  p.crouch ||= !!(p.pounce || p.windup);
   if (i.jump === true && Math.abs(p.y - y) < 0.02 && !p.crouch && !p.box) {
     const vault = layout.solids.some((b) => b.type === 'crate' && overlaps(b, p.x, p.z, 2.1));
     p.vy = vault && y === 0 ? 9.6 : 6.4;
@@ -187,8 +192,9 @@ function move(s, p, i, dt) {
     Math.max(1, Math.hypot(a, b));
   const x = p.x,
     z = p.z;
-  const nx = x + (cos * a + sin * b) * speed,
-    nz = z + (sin * a - cos * b) * speed;
+  const [dx, dz] = flight(p, (cos * a + sin * b) * speed, (sin * a - cos * b) * speed, dt);
+  const nx = x + dx,
+    nz = z + dz;
   if (canStand(s, p, nx, z)) p.x = nx;
   if (canStand(s, p, p.x, nz)) p.z = nz;
   p.moving = Math.hypot(x - p.x, z - p.z) > 1e-6;
@@ -196,6 +202,7 @@ function move(s, p, i, dt) {
   const dest = floor(layout, p);
   p.y = Math.max(dest, p.y + p.vy * dt);
   if (p.y === dest) {
+    p.pounce = false;
     if (s.noir && p.vy < -3) emit(s, 'land', p.id);
     p.vy = 0;
   }
@@ -267,7 +274,7 @@ function busted(s, id, reason = 'Captured') {
   emit(s, 'busted', id, 'Busted!');
 }
 function restart(s) {
-  const next = newGame(s.host, 0, !!s.noir);
+  const next = newGame(s.host, 0, !!s.noir, s.serialMode);
   next.serial = s.serial;
   for (const p of Object.values(s.players)) {
     const q = addPlayer(next, p.id, p.kind);
@@ -346,6 +353,7 @@ function equip(p, i, phase) {
 export function step(s, inputs = {}, dt = 1 / 60) {
   if (!Number.isFinite(dt) || dt <= 0 || dt > 0.1) return;
   if (!inputs || typeof inputs !== 'object') inputs = {};
+  if (s.job && s.phase === 'heist') return jobTick(s, inputs, dt, emit);
   const phase = s.phase;
   if (s.phase === 'won' || s.phase === 'busted') {
     if (inputs[s.host]?.restart === true) restart(s);
@@ -438,6 +446,11 @@ export function step(s, inputs = {}, dt = 1 / 60) {
   }
   if (phase === 'truck') {
     if (plan(s, inputs)) {
+      if (s.serialMode) {
+        startJob(s, s.map);
+        emit(s, 'intel', s.host);
+        return;
+      }
       spawnSecurity(s, MAPS[s.map]);
       if (s.noir) startBoss(s);
       advanceHazards(s);

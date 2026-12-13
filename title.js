@@ -8,7 +8,7 @@ function logo() {
 <text x="42" y="153" font-size="151" textLength="445" lengthAdjust="spacingAndGlyphs">CREAM</text>
 <path fill="#ad3528" stroke="none" d="M-10 257L537 158 518 199 5 280Z"/>
 <text x="92" y="278" font-size="152" textLength="360" lengthAdjust="spacingAndGlyphs">SPIES</text></g>
-<path stroke="#d5a555" d="M56 310h62m304 0h62"/><text font-family="Georgia,serif" font-weight="bold" font-size="21" x="274" y="318" text-anchor="middle" letter-spacing="8" fill="#dfb56b">AFTER HOURS</text></svg>`;
+<path stroke="#d5a555" d="M56 310h62m304 0h62"/><text font-family="Georgia,serif" font-weight="bold" font-size="21" x="274" y="318" text-anchor="middle" letter-spacing="8" fill="#dfb56b">NIGHT SHIFT</text></svg>`;
 }
 export function initTitle() {
   document.querySelector('#logo').innerHTML = logo();

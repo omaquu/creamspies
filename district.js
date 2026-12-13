@@ -1,9 +1,11 @@
 import * as T from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { paint, rng } from './proceduralTextures.js';
+import { createVesper } from './vesper.js';
+import { vendor } from './street.js';
 
 // Lantern Row. Painted plates are shared by all six plans. Static scenery is
-// kept in world space; only the van, weather and pickups need independent poses.
+// kept in world space, separate from the van, merchant, weather and pickups.
 const PI = Math.PI,
   half = PI / 2,
   ink = 0x080f1c,
@@ -879,15 +881,11 @@ function delivery(root, p) {
   return van;
 }
 
-// A fox in a double-breasted duster, framed by the pawn booth's red tube.
+// Only the counter, lighting and sign belong to the scenery batch.
 function fence(g, p) {
-  const { local, disk, part, box, pane, pool } = g;
-  const fur = 0xc4723d,
-    coat = 0xa37447,
-    leather = 0x331d1d;
-  const ball = (col, x, y, z, w, h, d, rz = 0, mat = p.solid) =>
-    part(p.orb, mat, col, x, y, z, w, h, d, 0, 0, rz);
-  local(-6, 0, 76, 0, () => {
+  const { local, disk, box, pane, pool } = g;
+  const leather = 0x331d1d;
+  local(vendor.x, 0, vendor.z, 0, () => {
     pool(ink, 0, 0.014, 0, 3.7, 2.82, p.shade);
     box(0x412b27, 0, 0.828, 0.503, 1.94, 0.131, 0.654);
     box(brass, 0, 0.843, 0.836, 1.94, 0.032, 0.03);
@@ -895,44 +893,17 @@ function fence(g, p) {
     box(ink, 0, 2.76, -0.44, 2.31, 0.831, 0.12);
     pane(p.placard('PAWN', 'red'), 0, 2.76, -0.364, 2.22, 0.785);
     pane(p.shine, 0, 2.76, -0.27, 4.73, 2.31, 0xc3361a);
-    disk(coat, 0, 0.834, 0, 0.423, 0.96, 0.29, p.solid, p.taper);
-    ball(coat, 0, 1.214, 0, 0.464, 0.297, 0.276);
-    box(leather, 0, 1.003, 0.223, 0.62, 0.086, 0.055);
-    box(brass, 0, 1.003, 0.261, 0.158, 0.092, 0.03);
-    box(0x621619, 0, 1.286, 0.274, 0.087, 0.33, 0.045);
-    ball(fur, 0, 1.715, 0.041, 0.356, 0.309, 0.313);
     for (const s of [-1, 1]) {
       box(ink, s * 0.84, 1.465, -0.426, 0.064, 2.901, 0.074);
       box(leather, s * 0.78, 0.41, 0.718, 0.097, 0.822, 0.094);
-      box(ink, s * 0.166, 0.229, 0, 0.168, 0.455, 0.14);
-      ball(leather, s * 0.166, 0.086, 0.059, 0.128, 0.082, 0.18);
-      ball(coat, s * 0.406, 1.183, 0.123, 0.134, 0.325, 0.144, s * 0.29);
-      ball(leather, s * 0.413, 1.017, 0.392, 0.105, 0.094, 0.224);
-      box(0xd7ac70, s * 0.161, 1.34, 0.278, 0.148, 0.428, 0.079, p.solid, -s * 0.59);
-      for (const y of [1.14, 1.28]) ball(brass, s * 0.092, y, 0.336, 0.026, 0.026, 0.02);
-      part(p.cone, p.solid, leather, s * 0.285, 1.982, 0.002, 0.131, 0.478, 0.116, 0, 0, -s * 0.36);
-      part(p.cone, p.solid, fur, s * 0.285, 1.984, 0.057, 0.086, 0.379, 0.076, 0, 0, -s * 0.36);
-      ball(ivory, s * 0.202, 1.62, 0.212, 0.158, 0.09, 0.127, s * 0.49);
-      ball(ink, s * 0.144, 1.761, 0.303, 0.099, 0.063, 0.043, s * 0.17);
-      ball(0xffcb71, s * 0.137, 1.753, 0.337, 0.069, 0.032, 0.02, s * 0.19, p.flat);
-      ball(ink, s * 0.134, 1.753, 0.354, 0.017, 0.031, 0.01);
-      box(leather, s * 0.14, 1.818, 0.34, 0.201, 0.045, 0.04, p.solid, s * 0.29);
-      ball(ivory, s * 0.064, 1.618, 0.364, 0.103, 0.071, 0.128);
-      for (let j = 0; j < 3; j++)
-        box(0xd6c6a9, s * 0.219, 1.619 + j * 0.029, 0.345, 0.216, 0.008, 0.009, p.solid, s * (j - 1) * 0.178);
       disk(ink, s * 0.789, 0.948, 0.561, 0.124, 0.091);
       disk(0xffbc56, s * 0.789, 1.138, 0.561, 0.079, 0.33, 0.079, p.lamp);
       disk(leather, s * 0.789, 1.357, 0.561, 0.18, 0.161, 0.18, p.solid, p.cone);
-      pane(p.shine, s * 0.789, 1.138, 0.665, 1.18, 1.18, 0xffa43e);
+      pane(p.shine, s * 0.789, 1.138, 0.665, 0.78, 0.78, 0xffa43e);
     }
-    ball(ink, 0, 1.661, 0.483, 0.071, 0.044, 0.054);
-    disk(leather, 0, 1.921, -0.003, 0.511, 0.054, 0.394, p.solid, p.drum, 0.095, -0.087);
-    disk(0x50342b, 0, 2.034, -0.01, 0.316, 0.256, 0.256, p.solid, p.taper, 0.095, -0.087);
-    disk(wine, 0, 1.98, -0.004, 0.321, 0.079, 0.263, p.solid, p.drum, 0.095, -0.087);
-    box(brass, 0.206, 1.955, 0.218, 0.088, 0.066, 0.029);
     for (let j = 0; j < 3; j++)
-      box(j === 1 ? ivory : 0x58473b, -0.201, 0.921 + j * 0.044, 0.52, 0.345, 0.043, 0.245);
-    for (let j = 0; j < 3; j++) disk(brass, 0.111 + j * 0.109, 0.946, 0.548, 0.055, 0.103);
+      box(j === 1 ? ivory : 0x58473b, -0.179, 0.921 + j * 0.044, 0.52, 0.345, 0.043, 0.245);
+    for (let j = 0; j < 3; j++) disk(brass, 0.086 + j * 0.109, 0.946, 0.548, 0.055, 0.103);
     pool(0xc96a25, 0, 0.016, 0.9, 2.5, 2.8);
   });
 }
@@ -999,13 +970,15 @@ export function buildDistrict(root, kit, plan) {
   put(root, new T.DirectionalLight(0x91ceff, 2.44), -14, 18, -16);
   put(root, new T.DirectionalLight(0xffc185, 1.22), 8, 5, 4);
   put(root, new T.PointLight(0xffaa56, 23, 9), -1, 4.75, 72.9);
-  put(root, new T.PointLight(0xffb053, 3.1, 4), -6.57, 1.7, 77.13);
+  put(root, new T.PointLight(0xffcd93, 4.8, 4), vendor.x - 0.94, 2.45, vendor.z + 1.18);
   const { wet, clock } = night(root, p, plan);
   const g = batch(put(root, new T.Group(), 0, 0, 0, 'architecture'), p);
   architecture(g, p, plan, wet, r);
   const stacks = blocksBeyond(root, g, p, plan, r);
   fence(g, p);
   g.flush();
+  const vesper = createVesper(kit);
+  put(root, vesper.root, vendor.x, 0, vendor.z, 'Vesper');
   skylight(root, p, plan.hatch);
   const van = delivery(root, p),
     milk = pickups(root, p, plan),
@@ -1018,6 +991,7 @@ export function buildDistrict(root, kit, plan) {
     update(s, t, dt, player, camera) {
       clock.value = t;
       rain(t);
+      vesper.update(s, t, dt, player, camera);
       milk(s, t, camera);
       van.visible = true;
       if (camera && player) {

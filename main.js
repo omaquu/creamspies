@@ -1,4 +1,10 @@
 import * as T from 'three';
+import { insideArt, roomHUD, roomCamera } from './roomView.js';
+import { buildGetaway } from './getawayArt.js';
+import { Aria } from './aria.js';
+import { Dialogue } from './dialogue.js';
+import { dossier, jobHUD, verdict } from './playbill.js';
+import { sceneForJob, jobCamera } from './jobScene.js';
 import { districtPlan, byShop, SKILLS } from './street.js';
 import { buildDistrict } from './district.js';
 import { buildBoss } from './bossArt.js';
@@ -20,7 +26,16 @@ import { briefing, wiring } from './briefing.js';
 import { icon } from './icons.js';
 import { $, toast, panel, hud, help, rack, result } from './hud.js';
 
-const prefs = { music: true, pbr: true, bloom: true, sound: true, sensitivity: 1, kind: 0, load: [0, 1, 2] };
+const prefs = {
+  dub: 'fi',
+  music: true,
+  pbr: true,
+  bloom: true,
+  sound: true,
+  sensitivity: 1,
+  kind: 0,
+  load: [0, 1, 2],
+};
 try {
   const p = JSON.parse(localStorage.getItem('cream-spies-02'));
   if (
@@ -51,13 +66,41 @@ const levels = new Map();
 function mount(index, outside = false) {
   const noir = !!state?.noir,
     route = Math.max(0, state?.route || 0);
-  const tag = outside ? `street:${index}:${route}` : `inside:${index}:${noir}`;
+  const tag = state?.cart
+    ? 'cart'
+    : state?.job && state.players[me]?.back
+      ? `wings:${index}`
+      : state?.job
+        ? `job:${index}`
+        : outside
+          ? `street:${index}:${route}`
+          : `inside:${index}:${noir}`;
   if (mounted?.id === tag) return;
   if (mounted) scene.remove(mounted.root);
   if (!levels.has(tag)) {
     const root = new T.Scene(),
       map = MAPS[index];
-    if (outside) {
+    if (tag === 'cart') {
+      const ride = buildGetaway(root, kit, camera);
+      levels.set(tag, {
+        id: tag,
+        root,
+        world: {
+          update(s, t, dt, eye, p) {
+            ride.update(s, t, dt, p);
+          },
+        },
+        rig: {
+          update() {
+            return false;
+          },
+        },
+      });
+    } else if (tag.startsWith('wings:'))
+      levels.set(tag, { id: tag, root, world: insideArt(root, kit, index), rig: roomCamera(camera, index) });
+    else if (state?.job)
+      levels.set(tag, { id: tag, root, world: sceneForJob(root, kit, index), rig: jobCamera(camera) });
+    else if (outside) {
       const plan = districtPlan(index, route),
         district = buildDistrict(root, kit, plan),
         signs = roofSigns(root, plan);
@@ -92,16 +135,22 @@ function mount(index, outside = false) {
   }
   mounted = levels.get(tag);
   scene.add(mounted.root);
+  camera.fov = 60;
+  if (tag === 'cart' || tag.startsWith('wings:')) {
+    $('atlas').hidden = true;
+    resetView();
+  }
   scene.background = mounted.root.background;
   scene.fog = mounted.root.fog;
   world = mounted.world;
   rig = mounted.rig;
-  camera.far = outside ? 220 : 110;
+  camera.far = state?.job ? 260 : outside ? 220 : 110;
   camera.updateProjectionMatrix();
 }
 const command = (value) => Object.assign(edges, value);
 const commandFields = [
   'buy',
+  'punch',
   'cut',
   'scout',
   'map',
@@ -120,6 +169,13 @@ controls.maxPolarAngle = Math.PI / 2 + 1.07;
 const listener = new T.AudioListener();
 camera.add(listener);
 const sfx = new Foley(listener);
+const aria = new Aria(listener),
+  voices = new Dialogue(listener, (txt) => {
+    $('spoken').textContent = txt;
+  });
+const speak = (id, urgent = false) => {
+  if (prefs.sound && prefs.dub !== 'off') voices.say(id, prefs.dub, urgent);
+};
 const params = new URLSearchParams(location.search),
   qa = params.has('qa');
 let world,
@@ -159,10 +215,10 @@ function pick(n) {
   Array.from($('pips').children).forEach((el, i) => el.classList.toggle('active', i === prefs.kind));
   save();
 }
-let afterHours = true,
+let edition = 0,
   savedKey = '';
 function startSession(id) {
-  const s = newGame(id, prefs.kind, afterHours);
+  const s = newGame(id, prefs.kind, edition !== 1, edition === 0);
   if (id === 'solo' && s.noir) {
     try {
       const save = JSON.parse(localStorage.getItem('lantern-training:' + prefs.kind));
@@ -183,6 +239,7 @@ function startSession(id) {
   return s;
 }
 function shop() {
+  speak('shop', true);
   const p = state.players[me];
   overlay('shop');
   const draw = () => {
@@ -236,6 +293,7 @@ function lock() {
 }
 function overlay(next) {
   dialog = next;
+  $('modal').classList.toggle('trading', next === 'shop');
   sheet = null;
   resetKeys();
   if (next) {
@@ -260,6 +318,8 @@ function close() {
   overlay('');
 }
 function mainMenu(message = '') {
+  voices.stop();
+  aria.update(false, 0);
   clearTimeout(joinTimer);
   const old = crew;
   crew = null;
@@ -299,6 +359,7 @@ function enter(st, id) {
   $('title').hidden = $('top').hidden = $('sky').hidden = true;
   $('hud').hidden = false;
   resetGame();
+  if (st.serialMode) speak('hello', true);
   // Async joins have no reliable activation. Wait for a canvas click to lock.
   dialog = '';
   $('modal').hidden = true;
@@ -316,6 +377,7 @@ function enter(st, id) {
 }
 function setSound(on) {
   prefs.sound = on;
+  if (!on) voices.stop();
   sfx.mute(!on);
   sfx.music(on && prefs.music);
   $('sound').innerHTML = icon(on ? 'sound' : 'silent');
@@ -345,8 +407,19 @@ function settings() {
     `<div class="row"><span>${label}</span><button aria-pressed="${on}" id="${id}">${on ? 'On' : 'Off'}</button></div>`;
   panel(
     game && !crew ? 'Paused' : 'Settings',
-    `${game && crew ? '<p>Co-op keeps running while you’re here.</p>' : ''}${row('pbr', 'PBR / Depth Maps', prefs.pbr)}${row('bloom', 'Bloom / Shaders', prefs.bloom)}${row('audio', 'Sound', prefs.sound)}${row('music', 'Noir score', prefs.music)}${crew ? row('mic', 'Proximity voice · M', !crew.muted) : ''}<div class="row"><label for="sense">Mouse sensitivity</label><input id="sense" type="range" value="${prefs.sensitivity}" min="0.3" max="2.5" step="0.1"></div>${game ? '<button class="panelbtn" id="controls">How to play</button>' : ''}<button class="panelbtn gold" id="resume">${game ? 'Resume' : 'Done'}</button>${game ? '<button class="panelbtn" id="leave">Main menu</button>' : ''}`
+    `${game && crew ? '<p>Co-op keeps running while you’re here.</p>' : ''}${row('pbr', 'PBR / Depth Maps', prefs.pbr)}${row('bloom', 'Bloom / Shaders', prefs.bloom)}${row('audio', 'Sound', prefs.sound)}${row('music', 'Noir score', prefs.music)}<div class="row"><span>Dialogue</span><button id="dub"></button></div>${crew ? row('mic', 'Proximity voice · M', !crew.muted) : ''}<div class="row"><label for="sense">Mouse sensitivity</label><input id="sense" type="range" value="${prefs.sensitivity}" min="0.3" max="2.5" step="0.1"></div>${game ? '<button class="panelbtn" id="controls">How to play</button>' : ''}<button class="panelbtn gold" id="resume">${game ? 'Resume' : 'Done'}</button>${game ? '<button class="panelbtn" id="leave">Main menu</button>' : ''}`
   );
+  const dubLabel = () => {
+    $('dub').textContent = prefs.dub === 'fi' ? 'Suomi' : prefs.dub === 'en' ? 'English' : 'Off';
+  };
+  dubLabel();
+  $('dub').onclick = () => {
+    voices.stop();
+    prefs.dub = prefs.dub === 'fi' ? 'en' : prefs.dub === 'en' ? 'off' : 'fi';
+    save();
+    dubLabel();
+    speak('shop');
+  };
   for (const k of ['pbr', 'bloom', 'audio', 'music'])
     $(k).onclick = () => {
       if (k === 'audio') setSound(!prefs.sound);
@@ -416,7 +489,7 @@ function acceptInput(id, v) {
   if (Number.isInteger(v.buy) && v.buy >= 0 && v.buy <= 1) n.buy = v.buy;
   for (const k of ['jump', 'fire', 'use', 'cut', 'scout']) n[k] = n[k] || v[k] === true;
   for (const k of ['hold', 'crouch']) n[k] = v[k] === true;
-  for (const k of ['map', 'vote', 'wire']) if (Number.isInteger(v[k])) n[k] = v[k];
+  for (const k of ['map', 'vote', 'wire', 'punch']) if (Number.isInteger(v[k])) n[k] = v[k];
   for (const k of ['ready', 'launch', 'closePlan', 'closeWire']) if (typeof v[k] === 'boolean') n[k] = v[k];
   remoteAt.set(id, performance.now());
 }
@@ -576,22 +649,34 @@ function reconcile() {
   const wanted = local.planning ? 'plan' : local.wiring ? 'wire' : '';
   if (!closing && wanted && !done() && !dialog) {
     overlay(wanted);
-    sheet = wanted === 'plan' ? briefing(state, me, command) : wiring(state, command);
+    sheet =
+      wanted === 'plan'
+        ? state.serialMode
+          ? dossier(state, me, command, panel)
+          : briefing(state, me, command)
+        : wiring(state, command);
   } else if (!wanted && (dialog === 'plan' || dialog === 'wire')) overlay('');
   sheet?.update(state);
   if (state.phase !== phase) {
     if (state.phase === 'truck') {
+      voices.stop();
       resetGame();
       overlay('');
     }
     if (state.phase === 'heist') {
       resetView();
+      if (state.job) {
+        speak(state.map ? 'train' : 'intro', true);
+        speak('start' + local.kind);
+      }
       if (dialog) overlay('');
     }
     phase = state.phase;
     if (done()) {
+      if (state.phase === 'busted' && state.job) speak('lose', true);
       overlay('result');
-      result(state, host());
+      if (state.job) verdict(state, host(), panel);
+      else result(state, host());
       if (host())
         $('restart').onclick = () => {
           edges.restart = true;
@@ -609,6 +694,16 @@ function reconcile() {
   for (const event of state.events) {
     if (event.id <= lastEvent) continue;
     lastEvent = event.id;
+    if (event.type === 'say') {
+      speak(
+        event.text,
+        ['catch', 'railcaught', 'mic', 'cart', 'cake', 'police', 'chute'].includes(event.text)
+      );
+      continue;
+    }
+    if (event.type === 'win' && state.job) speak(state.map ? 'railwin' : 'win', true);
+    if (event.type === 'buy' && event.player === me) speak('buy', true);
+    if (event.type === 'cut' && event.player === me) speak('black');
     sfx.play(event.type);
     if (
       event.text &&
@@ -632,14 +727,24 @@ function draw(dt, now, force = false) {
   const yaw = -head.rotation.y,
     showSelf = rig.update(p, yaw, head.rotation.x, state.phase, state.open, force ? 0 : dt);
   if (p.scout) droneCamera(camera, p, yaw);
+  if (dialog === 'shop') {
+    const offset = innerWidth / innerHeight < 0.91 ? 0.04 : 0.84;
+    camera.position.set(-5.35, 1.76, 78.65);
+    camera.lookAt(-6 + offset, offset < 0.1 ? 0.86 : 1.55, 76);
+    camera.updateMatrixWorld();
+  }
   world.update(state, anim, dt, camera.position, p);
-  cast.update(state, me, dt, anim, crew, showSelf, yaw);
+  cast.update(state, me, dt, anim, crew, showSelf && dialog !== 'shop', yaw);
   render.render(anim, prefs.bloom);
   const dist = Math.min(
     10,
     ...state.lasers
       .filter((a) => !a.off)
       .map((a) => Math.hypot(Math.max(0, Math.abs(a.x - p.x) - a.w / 2), p.z - a.z, p.y))
+  );
+  aria.update(
+    !!(prefs.sound && state.job && !state.map && !done() && !state.wing?.muted && (!dialog || crew)),
+    state.time
   );
   sfx.update(dt, {
     active: !done() && (!dialog || !!crew),
@@ -659,7 +764,12 @@ function draw(dt, now, force = false) {
     crouch: p.crouch,
   });
   if (force || now - lastHud >= 33) {
-    hud(state, me, crew, slot, state.phase === 'truck' ? prefs.load : p.load, yaw, controls.isLocked);
+    $('hud').classList.toggle('serial', !!state.job);
+    if (state.cart || p.back) roomHUD(state, p, yaw);
+    else if (state.job) {
+      $('needleBox').hidden = false;
+      jobHUD(state, p, yaw);
+    } else hud(state, me, crew, slot, state.phase === 'truck' ? prefs.load : p.load, yaw, controls.isLocked);
     lastHud = now;
   }
 }
@@ -682,10 +792,15 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 function fire() {
+  if (playing() && state.cart && !done()) {
+    edges.fire = true;
+    return;
+  }
   if (
     playing() &&
     state.phase === 'heist' &&
     !state.players[me].jailed &&
+    !state.job &&
     !state.players[me].outside &&
     !state.players[me].scout
   )
@@ -751,7 +866,7 @@ window.addEventListener('keydown', (e) => {
   }
   if (e.code === 'KeyC') edges.cut = true;
   if (e.code === 'KeyR') edges.scout = true;
-  if (e.code === 'KeyQ' && (state.phase === 'heist' || p.outside)) {
+  if (e.code === 'KeyQ' && !state.cart && (state.phase === 'heist' || p.outside)) {
     $('atlas').hidden = !$('atlas').hidden;
     return;
   }
@@ -765,6 +880,10 @@ window.addEventListener('keydown', (e) => {
   if (e.code === 'Space') edges.jump = true;
   if (e.code === 'KeyE') edges.use = true;
   if (/^Digit[123]$/.test(e.code)) {
+    if (state.job) {
+      edges.punch = Number(e.code[5]);
+      return;
+    }
     slot = Number(e.code[5]) - 1;
     sfx.play('click');
   }
@@ -812,8 +931,8 @@ $('next').onclick = () => pick(prefs.kind + 1);
 $('help').onclick = () => manual();
 $('sound').onclick = () => setSound(!prefs.sound);
 $('edition').onclick = () => {
-  afterHours = !afterHours;
-  $('edition').textContent = afterHours ? 'Mode · After Hours' : 'Mode · Classic interiors';
+  edition = (edition + 1) % 3;
+  $('edition').textContent = 'Mode · ' + ['Night Shift', 'Classic interiors', 'After Hours'][edition];
 };
 $('solo').onclick = () => enter(startSession('solo'), 'solo');
 $('host').onclick = () => connect();
