@@ -7,6 +7,61 @@
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/","peerjs":"https://cdn.jsdelivr.net/npm/peerjs@1.5.4/+esm"}}</script>
 </head>
 <body>
+<style>
+#gwg-intro{box-sizing:border-box;position:fixed;inset:0;width:100%;height:100%;height:100dvh;max-width:none;max-height:none;margin:0;padding:0;border:0;color:#f5f5f7;background:#08090c;overflow:hidden;font:16px/1.5 system-ui,sans-serif;z-index:2147483647}
+#gwg-intro::backdrop{background:#08090c}
+#gwg-intro[open]{display:grid;place-items:center;isolation:isolate}
+#gwg-intro [hidden]{display:none!important}
+#gwg-intro video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000}
+#gwg-intro .gwg-card{text-align:center;padding:24px}
+#gwg-intro .gwg-studio{display:block;color:#ffca68;font-size:12px;letter-spacing:.24em;text-transform:uppercase}
+#gwg-intro h1{margin:.25em 0 .45em;font:720 clamp(2.4rem,9vw,5.25rem)/1.1 system-ui,sans-serif;letter-spacing:-.06em;text-shadow:none;color:inherit}
+#gwg-intro button{font:650 16px system-ui,sans-serif;cursor:pointer;min-height:44px;border:0;border-radius:999px;padding:12px 24px;color:#0c0d0f;background:#f5f5f7}
+#gwg-intro button:focus-visible{outline:2px solid #ffca68;outline-offset:4px}
+#gwg-skip{position:absolute;bottom:max(18px,env(safe-area-inset-bottom));right:max(18px,env(safe-area-inset-right));z-index:1}
+#gwg-intro #gwg-skip{font-size:13px;font-weight:550;color:#fff;background:#232429}
+</style>
+<dialog id="gwg-intro" aria-label="Glory Whole Games" lang="fi" data-film="./studio-intro.mp4">
+  <div class="gwg-card"><span class="gwg-studio">Glory Whole Games</span><h1>Cream Spies</h1><button id="gwg-start" type="button" autofocus>Aloita</button></div>
+  <video id="gwg-film" playsinline preload="none" hidden aria-label="Studion logointro"></video>
+  <button id="gwg-skip" type="button" hidden>Ohita intro</button>
+</dialog>
+<script>
+window.gwgReady = new Promise((resolve) => {
+  const gate = document.getElementById('gwg-intro');
+  if (!gate.showModal) { gate.remove(); resolve(); return; }
+  const film = document.getElementById('gwg-film');
+  const start = document.getElementById('gwg-start');
+  const skip = document.getElementById('gwg-skip');
+  let started = false, done = false, timeout;
+  function finish() {
+    if (done) return;
+    done = true;
+    clearTimeout(timeout);
+    film.pause();
+    film.removeAttribute('src');
+    film.load();
+    gate.close();
+    gate.remove();
+    resolve();
+  }
+  gate.addEventListener('cancel', (event) => { event.preventDefault(); if (started) finish(); });
+  film.addEventListener('ended', finish);
+  film.addEventListener('error', finish);
+  skip.addEventListener('click', finish);
+  start.addEventListener('click', () => {
+    if (started) return;
+    started = true;
+    start.parentElement.hidden = true;
+    film.hidden = skip.hidden = false;
+    film.src = gate.dataset.film;
+    timeout = setTimeout(finish, 15000);
+    film.play().catch(finish);
+    skip.focus({preventScroll: true});
+  });
+  gate.showModal();
+});
+</script>
 <canvas id="sky" aria-hidden="true"></canvas><canvas id="game" aria-label="Cream Spies 3D game"></canvas>
 <main id="title">
  <section id="options">
@@ -42,6 +97,7 @@
 <output id="toast" aria-live="polite"></output><div id="boot">Lantern Row • developing film…</div>
 <script>window.addEventListener('error',function(e){const b=document.getElementById('boot');if(b&&!b.hidden)b.textContent='Could not load the game. Try the standalone HTML in Chrome with WebGL 2 enabled.'},true)</script>
 <script type="module" id="source-boot">
+await window.gwgReady;
 // Some local HTTP/1.0 servers refuse a burst of simultaneous module requests.
 // Warm the module cache in small groups before evaluating the entry point.
 try {

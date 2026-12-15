@@ -10,7 +10,9 @@ const out = await build({
   write: false,
   legalComments: 'inline',
 });
-let html = await read('index.html');
+const film = await readFile('studio-intro.mp4');
+let html = (await read('index.html')).replace('data-film="./studio-intro.mp4"',
+  `data-film="data:video/mp4;base64,${film.toString('base64')}"`);
 const css = (await read('styles.css')) + '\n' + (await read('hud.css'));
 html = html.replace('<link rel="stylesheet" href="./hud.css">', '');
 const licenses = (
@@ -34,7 +36,7 @@ html = html
   .replace(
     /<script type="module" id="source-boot">[\s\S]*?<\/script>/,
     () =>
-      `<!-- ${licenses} -->\n<script>${out.outputFiles[0].text.replaceAll(/<\/script/gi, '<\\/script')}</script>`
+      `<!-- ${licenses} -->\n<script>window.gwgReady.then(() => {\n${out.outputFiles[0].text.replaceAll(/<\/script/gi, '<\\/script')}\n});</script>`
   );
 await mkdir('dist', { recursive: true });
 html = html.replace(/[ \t]+(?=\r?\n)/g, '');
